@@ -437,7 +437,7 @@
 }
 
 .byline > span {
-  flex: none;
+  min-width: 0;
 }
 
 .byline time {
@@ -743,7 +743,24 @@
   }
 }
 
+@media (max-height: 30rem) {
+  .composer .hint {
+    display: none;
+  }
+}
+
+@media (max-height: 20rem) and (max-width: 55.99rem) {
+  .in-room {
+    height: 32rem;
+  }
+}
+
 @media (max-width: 39.99rem) {
+  .in-room:has(.context:is(:target, :has(:target))) :is(.chat, .side),
+  .in-room:has(.room-list:target) :is(.chat, .tabs) {
+    visibility: hidden;
+  }
+
   .room-people .faces {
     display: none;
   }
@@ -841,7 +858,9 @@
 
   .room .context,
   .room .context:is(:target, :has(:target)) {
-    position: static;
+    position: relative;
+    inset: auto;
+    z-index: auto;
     display: block;
     width: auto;
     padding: 1.125rem 1rem;

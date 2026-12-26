@@ -893,3 +893,21 @@ fieldset > .blank {
     gap: 3.5rem;
   }
 }
+
+.lane-name bdi {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+@media (max-width: 23.99rem) {
+  .goals a {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .goal-updated {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}

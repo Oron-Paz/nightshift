@@ -76,7 +76,7 @@
 
 .by-hermes {
   --who: light-dark(#8d6e52, #b8977a);
-  --on-who: #ffffff;
+  --on-who: light-dark(#ffffff, #0a0a0a);
 }
 
 .by-instinct,
@@ -260,6 +260,7 @@ main:focus {
 }
 
 .count {
+  white-space: nowrap;
   display: inline-block;
   min-width: 1.125rem;
   padding: 0 0.3rem;
@@ -576,9 +577,16 @@ summary:hover {
   box-shadow: none;
 }
 
-.menu .confirm form .danger {
+.menu .confirm form button {
   justify-content: center;
+}
+
+.menu .confirm form .danger {
   background: light-dark(#c62a2f, #ff9592);
+}
+
+.menu .confirm form .primary {
+  background: var(--action);
 }
 
 .blank {
@@ -655,7 +663,33 @@ summary:hover {
   padding: 1.25rem var(--gutter) 4rem;
 }
 
+@media (max-width: 39.99rem) {
+  .page-head {
+    position: relative;
+  }
+
+  .page-head .menu {
+    position: static;
+  }
+
+  .page-head .menu > div {
+    width: min(15rem, 100%);
+  }
+}
+
 @media (max-width: 55.99rem) {
+  html {
+    scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+
+  .wordmark {
+    min-height: 2.75rem;
+  }
+
+  .more > summary {
+    padding-block: 0.7rem;
+  }
+
   .back {
     margin-block: -0.8rem -0.5rem;
   }

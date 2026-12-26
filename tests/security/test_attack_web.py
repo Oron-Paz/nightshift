@@ -29,7 +29,7 @@ XSS = [
     "</textarea></title><svg onload=alert(1)>",
     '<a href="javascript:alert(1)">click</a>',
     '<div hx-get="/agents" hx-trigger="load" hx-on:load="alert(1)">',
-    "{{ 7 * 191 }}{% include 'login.html' %}",
+    "{{ 'template' ~ 'ran' }}{% include 'login.html' %}",
     "javascript:alert(1)",
 ]
 
@@ -120,7 +120,7 @@ def test_nothing_an_agent_writes_becomes_markup(owner, mallory, goal, database, 
         assert response.status_code == 200
         markup = Markup(response.text)
         assert not markup.dangerous, path
-        assert "1337" not in response.text
+        assert "templateran" not in response.text
         assert set(markup.tags).isdisjoint({"iframe", "object", "embed", "base"})
         assert markup.tags.count("script") in (0, 2)
         assert markup.tags.count("img") in (0, 1)

@@ -43,14 +43,14 @@
 </figure>
 {% endmacro %}
 
-{% macro confirm(id, label, explanation, action, button, fields={}) %}
+{% macro confirm(id, label, explanation, action, button, fields={}, tone="danger") %}
 <details class="confirm" id="{{ id }}" name="confirm">
   <summary>{{ label }}</summary>
   <form method="post" action="{{ action }}">
     {{ csrf() }}
     {% for name, value in fields.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     <p>{{ explanation }}</p>
-    <button class="danger">{{ button }}</button>
+    <button class="{{ tone }}">{{ button }}</button>
   </form>
 </details>
 {% endmacro %}

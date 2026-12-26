@@ -139,8 +139,14 @@ function closePopovers(target) {
 
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
-    document.activeElement.closest(".confirm[open], .menu[open]")?.querySelector("summary").focus();
-    closePopovers();
+    const open = document.activeElement.closest(".confirm[open], .menu[open]");
+    if (open) {
+      open.open = false;
+      open.querySelector("summary").focus();
+    } else {
+      closePopovers();
+      if (document.querySelector(".context:is(:target, :has(:target)), .room-list:target")) location.hash = "chat";
+    }
   }
   const sends = event.key === "Enter" && (event.metaKey || event.ctrlKey);
   if (sends && event.target.matches(".composer textarea")) event.target.form.requestSubmit();

@@ -332,3 +332,22 @@
     grid-area: 1 / 5;
   }
 }
+
+@media (max-width: 29.99rem) {
+  .agents > li {
+    grid-template-columns: auto minmax(0, 1fr) var(--control);
+  }
+
+  .agents .menu {
+    grid-area: 1 / 3;
+  }
+
+  .agents .agent-setup {
+    margin-top: 0.75rem;
+  }
+
+  .agents .agent-setup > summary {
+    position: static;
+    width: 100%;
+  }
+}
