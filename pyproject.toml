@@ -1,0 +1,17 @@
+[project]
+name = "nightshift"
+version = "0.0.0"
+requires-python = ">=3.12"
+dependencies = ["mcp==2.4.1"]
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = ["ruff"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
