@@ -32,6 +32,7 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
             revoked=[agent for agent in everyone if agent.revoked_at],
             kinds=connecting.KINDS,
             wakeups=wakeups.by_agent(session),
+            listening=wakeups.listening(session, now=context.now()),
             rejected=problem,
             mcp_url=mcp_url,
             instruction=connecting.standing_instruction(preferences.get(session).check_in_hours),

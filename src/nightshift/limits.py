@@ -34,4 +34,7 @@ MAX_AGENT_WAKES_PER_DAY = 500
 LOOP_MESSAGES = 10
 LOOP_WINDOW = timedelta(hours=6)
 WAKE_GAP = timedelta(seconds=10)
+LISTENING_FOR = timedelta(minutes=2)
+LONGEST_WAIT = timedelta(days=6)
+WAIT_KEPT = timedelta(days=7)
 IDEMPOTENCY_RETENTION = timedelta(days=7)

@@ -9,9 +9,10 @@ from sqlalchemy.orm import Session
 
 from nightshift import limits, outbound, vault
 from nightshift.errors import Conflict, Invalid, NotFound
-from nightshift.models import ActorType, Agent, Event, EventType, Goal, GoalAgent, GoalStatus, Wakeup
+from nightshift.models import ActorType, Agent, Event, EventType, Goal, GoalAgent, GoalStatus, Wait, WaitStatus, Wakeup
 from nightshift.services import agents, preferences
 
+DAY = timedelta(days=1)
 CLAUDE = "Claude Duet"
 GROK = "Grok Bot"
 CLAUDE_ADDRESS = re.compile(r"https://api\.anthropic\.com/v1/claude_code/routines/[\w-]+/fire", re.ASCII)
@@ -76,9 +77,12 @@ def start_for_goal(session: Session, goal_id: UUID, *, by: Agent | None = None, 
         return []
     if by:
         query = query.where(Agent.id != by.id)
+    awake = listening(session, now=now)
     rings: list[Ring] = []
     for wakeup, agent in session.execute(query):
-        if not _just_rang(wakeup, now) and (by is None or _spend_agent_wake(session, wakeup, now)):
+        if agent.id in awake or _just_rang(wakeup, now):
+            continue
+        if by is None or _spend_agent_wake(session, wakeup, now):
             rings.append(_start(wakeup, agent, now=now))
     return rings
 
@@ -116,11 +120,24 @@ def _start(wakeup: Wakeup, agent: Agent, *, now: datetime) -> Ring:
     return Ring(agent.id, agent.name, wakeup.url, wakeup.sealed_key)
 
 
+def agent_wakes_left(session: Session, agent_id: UUID, *, now: datetime) -> bool:
+    since = now - DAY
+    waits = select(func.count()).where(Wait.agent_id == agent_id, Wait.woken_by_agent, Wait.finished_at > since)
+    wakeup = session.get(Wakeup, agent_id)
+    rung = wakeup.agent_wakes if wakeup and wakeup.agent_wakes_since and wakeup.agent_wakes_since > since else 0
+    return (session.scalar(waits) or 0) + rung < preferences.get(session).agent_wakes_per_day
+
+
+def listening(session: Session, *, now: datetime) -> set[UUID]:
+    fresh = (Wait.status == WaitStatus.WORKING, Wait.last_polled_at > now - limits.LISTENING_FOR)
+    return set(session.scalars(select(Wait.agent_id).where(*fresh)))
+
+
 def _spend_agent_wake(session: Session, wakeup: Wakeup, now: datetime) -> bool:
-    if wakeup.agent_wakes_since is None or now - wakeup.agent_wakes_since >= timedelta(days=1):
-        wakeup.agent_wakes, wakeup.agent_wakes_since = 0, now
-    if wakeup.agent_wakes >= preferences.get(session).agent_wakes_per_day:
+    if not agent_wakes_left(session, wakeup.agent_id, now=now):
         return False
+    if wakeup.agent_wakes_since is None or now - wakeup.agent_wakes_since >= DAY:
+        wakeup.agent_wakes, wakeup.agent_wakes_since = 0, now
     wakeup.agent_wakes += 1
     return True
 

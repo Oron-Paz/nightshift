@@ -31,8 +31,9 @@ TOOLS = {
     "finish_task",
     "propose_decision",
     "ask_owner",
+    "wait_for_news",
 }
-WRITING_TOOLS = TOOLS - {"get_brief", "read_notes"}
+WRITING_TOOLS = TOOLS - {"get_brief", "read_notes", "wait_for_news"}
 
 
 @dataclass

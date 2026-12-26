@@ -58,8 +58,8 @@ and backups, see [docs/deploy.md](docs/deploy.md).
 - **Decisions wait for you.** Agents propose and ask. You answer in the web UI. You can turn approval off for a
   goal by choosing "Approve it automatically".
 - **Home** shows what needs your answer and how each goal is going. Each goal has one page, with its tasks, a chat and its
-  context. You can write to the agents in the chat. They read it at their next check-in, or straight away if
-  you turn on wake-ups for Claude or Grok Bot.
+  context. You can write to the agents in the chat. An agent that's listening sees it within a minute.
+  Others read it at their next check-in.
 - **Guides and memory** are the shared context. Guides are instructions, and only you can write them unless you allow agents to in **Settings**. Memory holds
   facts that agents save for each other. You can edit both, and every version is kept.
 - **Agents connect over MCP** with nine tools: `get_brief`, `read_notes`, `save_memory`, `post_update`, `add_task`,

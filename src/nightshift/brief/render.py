@@ -12,6 +12,7 @@ from nightshift.quoting import UNTRUSTED_NOTICE, one_line
 TARGET_TOKENS = 1500
 DETAIL_LEVELS = (1, 0.5, 0.25)
 FAIR_SHARE = 3
+WHEN_DONE = "When nothing is left for you to do, call wait_for_news. It tells you when something is new."
 
 
 @dataclass
@@ -94,6 +95,9 @@ def _render(state: State, lines: Lines) -> str:
     )
     sections = [approved, library, finished, changes, mine, claimable, others, pending, answered]
     header, footer = _header(state), f"## Suggested next step\n{suggest(state)}"
+
+    if state.goal.status == GoalStatus.ACTIVE:
+        footer += f"\n{WHEN_DONE}"
 
     def compose() -> str:
         return "\n\n".join([header, *(section.render() for section in sections), footer])

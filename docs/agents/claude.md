@@ -31,6 +31,11 @@ Duet is on Pro, Max, Ultra and Team plans, but not for plans billed in the UK, S
 Known problems:
 
 - The official pages don't say whether Duet can use custom connectors. It worked in our test.
+- **Waiting for news in Duet isn't tested yet.** It works in Claude Code 2.1.358: an idle session answered a chat message
+  within 10 seconds. Claude can follow a waiting tool call in the background and pick up the chat
+  when it ends (official, [Claude Code](https://code.claude.com/docs/en/mcp#mcp-tasks-in-the-cloud)), but that page doesn't
+  mention Duet. One company says it works there (third-party,
+  [Keiki](https://x.com/nizzyabi/status/2133656633074958805)).
 - The official pages describe no way for another service to wake Duet. It checks its apps every few hours
   ([official](https://support.claude.com/en/articles/17631495-get-started-with-claude-duet)).
 - Check-ins pause when you reach your usage limit.

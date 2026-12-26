@@ -12,7 +12,6 @@ from nightshift.errors import NightshiftError
 from nightshift.models import Event
 from nightshift.services import agents, approvals, events, goals, updates, wakeups
 from nightshift.web import timeline
-from nightshift.web.connecting import kind_named
 from nightshift.web.forms import FormText, Rejected, redirect, rejected
 from nightshift.web.templating import render_page
 
@@ -43,6 +42,7 @@ def chat_page(
     pending = approvals.list_pending(session, goal_id)
     members = [agent for agent in goals.members(session, goal_id) if not agent.revoked_at]
     bells = wakeups.by_agent(session)
+    awake = wakeups.listening(session, now=context.now())
     return render_page(
         request,
         session,
@@ -52,10 +52,10 @@ def chat_page(
         tab="chat",
         goal=goals.get(session, goal_id),
         has_members=bool(members),
-        looping=bool(bells) and wakeups.is_looping(session, goal_id, now=context.now()),
+        looping=wakeups.is_looping(session, goal_id, now=context.now()),
         woken=[agent for agent in members if agent.id in bells and not bells[agent.id].last_problem],
         unreachable=[agent for agent in members if agent.id in bells and bells[agent.id].last_problem],
-        wakeable=[agent for agent in members if agent.id not in bells and kind_named(agent.kind).wake],
+        listening=[agent for agent in members if agent.id in awake],
         names=names,
         feed=_feed(partial(events.timeline, session, goal_id), names, before=before, after=after),
         before=before,

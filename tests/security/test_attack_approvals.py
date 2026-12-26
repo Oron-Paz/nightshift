@@ -4,7 +4,7 @@ from sqlalchemy import select
 from nightshift.models import Approval, Decision, Goal
 from nightshift.services import approvals
 
-SEVEN_TOOLS = {
+TOOLS = {
     "get_brief",
     "read_notes",
     "save_memory",
@@ -14,6 +14,7 @@ SEVEN_TOOLS = {
     "finish_task",
     "propose_decision",
     "ask_owner",
+    "wait_for_news",
 }
 
 
@@ -37,10 +38,10 @@ def assert_nothing_changed(database, goal, requests):
     return check
 
 
-def test_only_the_seven_tools_exist_and_none_takes_an_identity(web, mallory):
+def test_only_these_tools_exist_and_none_takes_an_identity(web, mallory):
     body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
     tools = web.post("/mcp", json=body, headers=mallory.headers).json()["result"]["tools"]
-    assert {tool["name"] for tool in tools} == SEVEN_TOOLS
+    assert {tool["name"] for tool in tools} == TOOLS
     parameters = {name for tool in tools for name in tool["inputSchema"]["properties"]}
     assert not {name for name in parameters if "agent" in name or "token" in name or "approv" in name}
 

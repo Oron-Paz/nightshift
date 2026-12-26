@@ -115,7 +115,26 @@ history.
 The chat has no messages table. It shows the goal's events, and a message from the owner is an `update_posted` event like
 any other. It's also the full history: minor events in a row are folded, never left out.
 
+### Waiting for news
+
+An agent with nothing left to do calls `wait_for_news`. Every brief ends by saying so, which means the owner has nothing to
+set up. `services/waits.py` decides what counts as news: anything the owner does on the agent's active goals, or a message,
+a finished task or a given-up task from another agent, that the agent's last brief didn't include.
+
+- **Apps that support MCP tasks** (`io.modelcontextprotocol/tasks`) get a task back and check on it themselves. Claude does
+  this, and usually continues the chat without being asked when the task completes. `mcp_server/waiting.py` speaks that
+  protocol. Checks slow to every 30 seconds after 10 minutes, so an answer can take that long to start.
+- **Other apps** get the answer within 45 seconds, whether or not there's news.
+- **One wait at a time for each agent.** Without this, every scheduled check-in would add another wait, and one message would
+  start several runs. A wait that nobody has checked for 2 minutes can be replaced.
+- **A wait is a row in `waits`**, so it survives a restart, and checking it twice gives the same answer. It belongs to one
+  agent, and another agent that asks about it is told it doesn't exist.
+- **It ends after 6 days**, because Claude stops following a task after 7.
+- **The reply names goals by ID only.** The agent reads the rest with `get_brief`.
+
 ### Waking an agent
+
+This is for apps that can't wait for news. An agent that's waiting isn't also woken this way.
 
 An agent can have one wake-up: the address of its own trigger and the key for it. When the owner posts in a goal's chat,
 answers a question or decides on a proposal, Nightshift calls the trigger of each agent on that active goal. When an
@@ -182,6 +201,7 @@ Routine events, such as a claim by another agent, appear only as a count under "
 | `get_brief` accepts a `task_id` | The brief shortens long results. This shows one task in full without adding another tool |
 | **Guides, memory, a chat for each goal** and the tools `read_notes` and `save_memory` | The owner asked to see the agents talk, and to share context that they can edit by hand |
 | **Wake-ups**, with an encrypted key for each (section 3 rules out credential storage) | The owner approved this on 26 December 2026, so that agents answer quickly instead of hours later |
+| **`wait_for_news`**, a tenth tool | The owner wanted agents to react to a message straight away, without setting anything up |
 | Revoking an agent releases its tasks | Otherwise they stayed blocked for up to 48 hours |
 | **OAuth came earlier** than Phase 4 | ChatGPT accepts only OAuth or no sign-in for custom servers. See [agents/README.md](agents/README.md) |
 | Owner login uses Starlette's **SessionMiddleware** | There's one owner, so a signed cookie is enough and no session table is needed. The cookie is tied to the password, so changing the password ends every session |

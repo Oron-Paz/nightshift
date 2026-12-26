@@ -31,7 +31,7 @@ def start(session: Session, agent: Agent, *, now: datetime) -> str:
     you = f"You are {one_line(agent.name)}."
     active = goals.list_for_agent(session, agent)
     if not active:
-        return f"{you} You have no active goals. Stop here and check again next time you wake up."
+        return f"{you} You have no active goals. Call wait_for_news to hear when you're added to one."
     if len(active) == 1:
         return build(session, agent, active[0].id, now=now)
     lines = [f"- {one_line(goal.title)} (goal_id: {goal.id})" for goal in active]

@@ -261,7 +261,9 @@ def register(mcp: MCPServer, context: AppContext) -> None:
                 finished = tasks.finish(call.session, call.agent, task, outcome, result, now=call.now)
                 call.wake_others(finished.goal_id)
                 if outcome == "done":
-                    return f"Task {task} is done. Call get_brief to see what's left, or stop here."
+                    return (
+                        f"Task {task} is done. Call get_brief to see what's left, or wait_for_news if you're finished."
+                    )
                 return f"Released task {task}. It's open for any agent to claim. Call get_brief to see what's left."
 
             request = {"task_id": task, "outcome": outcome, "result": result}
@@ -298,7 +300,7 @@ def register(mcp: MCPServer, context: AppContext) -> None:
                     return "Approved automatically, because this goal doesn't need the owner's approval. Go ahead."
                 return (
                     "Status: pending. The owner has to approve this, so don't act on it yet. "
-                    "The answer will be in a later get_brief. Work on something else or stop here."
+                    "The answer will be in a later get_brief. Work on something else or call wait_for_news."
                 )
 
             request = {"goal_id": goal, "summary": summary, "rationale": rationale}
@@ -332,7 +334,7 @@ def register(mcp: MCPServer, context: AppContext) -> None:
                 approvals.ask_owner(call.session, call.agent, goal, question, options, now=call.now)
                 return (
                     "Status: pending. Your question is in the owner's inbox. "
-                    "The answer will be in a later get_brief. Work on something else or stop here."
+                    "The answer will be in a later get_brief. Work on something else or call wait_for_news."
                 )
 
             request = {"goal_id": goal, "question": question, "options": options}

@@ -45,6 +45,12 @@ class NoteKind(StrEnum):
     MEMORY = "memory"
 
 
+class WaitStatus(StrEnum):
+    WORKING = "working"
+    COMPLETED = "completed"
+    CANCELLED = "cancelled"
+
+
 class ActorType(StrEnum):
     AGENT = "agent"
     OWNER = "owner"
@@ -122,6 +128,20 @@ class Wakeup(Base):
     last_problem: Mapped[str | None]
     agent_wakes: Mapped[int] = mapped_column(default=0)
     agent_wakes_since: Mapped[datetime | None]
+
+
+class Wait(Base):
+    __tablename__ = "waits"
+    __table_args__ = (one_of("status", WaitStatus),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    agent_id: Mapped[UUID] = mapped_column(ForeignKey("agents.id"), index=True)
+    status: Mapped[str]
+    created_at: Mapped[datetime]
+    last_polled_at: Mapped[datetime]
+    finished_at: Mapped[datetime | None]
+    reply: Mapped[str]
+    woken_by_agent: Mapped[bool] = mapped_column(default=False)
 
 
 class Goal(Base):

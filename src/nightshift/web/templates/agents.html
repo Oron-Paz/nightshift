@@ -19,7 +19,9 @@
         <p class="agent-facts">
           <span class="seen {{ "seen-today" if seen and (now - seen).total_seconds() < 86400 }}"><span>{% if seen %}Seen {{ parts.ago(seen) }}{% else %}Hasn't connected yet{% endif %}</span></span>
           <span>{% if goal_count %}On {{ goal_count }} active {{ "goal" if goal_count == 1 else "goals" }}{% else %}No active goals{% endif %}</span>
-          {% if kind.wake %}{% set wakeup = wakeups.get(agent.id) %}<a href="/agents/{{ agent.id }}/wake" {% if wakeup and wakeup.last_problem %}class="wake-failed"{% endif %}>{% if not wakeup %}Wake it when I post{% elif wakeup.last_problem %}Couldn't be woken{% else %}Wakes when you post{% endif %}<span class="visually-hidden">, {{ agent.name }}</span></a>{% endif %}
+          {% set wakeup = wakeups.get(agent.id) %}
+          {% if agent.id in listening %}<span>Listening now</span>{% endif %}
+          {% if wakeup %}<a href="/agents/{{ agent.id }}/wake" {% if wakeup.last_problem %}class="wake-failed"{% endif %}>{% if wakeup.last_problem %}Couldn't be woken{% else %}Wakes when you post{% endif %}<span class="visually-hidden">, {{ agent.name }}</span></a>{% endif %}
         </p>
         <div class="actions">
           <details class="agent-setup {{ "setup-first" if not seen }}" id="setup-{{ agent.id }}" name="setup">
