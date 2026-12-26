@@ -7,21 +7,21 @@
   <button class="primary">Send answer</button>
 </div>
 {% endmacro %}
-{% macro card(approval, name, decision, goal) %}
+{% macro card(approval, name, decision) %}
 {% set key = approval.id | string %}
 {% set refused = rejected and rejected.form == key %}
 <article class="request" id="request-{{ approval.id }}">
   <header>
     {{ parts.avatar(name) }}
     <h3><bdi>{{ name }}</bdi> (agent) {{ "wants your approval" if decision else "has a question" }}</h3>
-    <p class="meta">{% if goal %}<a href="/goals/{{ goal.id }}"><bdi>{{ goal.title }}</bdi></a>, {% endif %}{{ parts.ago(approval.created_at) }}</p>
+    <p class="meta">{% if goal_titles %}<a href="/goals/{{ approval.goal_id }}"><bdi>{{ goal_titles[approval.goal_id] }}</bdi></a>, {% endif %}{{ parts.ago(approval.created_at) }}</p>
   </header>
   <figure class="said">
     <figcaption><bdi>{{ name }}</bdi> (agent) wrote</figcaption>
     <blockquote dir="auto"><strong>{{ decision.summary if decision else approval.question }}</strong></blockquote>
     {% if decision %}<blockquote dir="auto">{{ decision.rationale }}</blockquote>{% endif %}
   </figure>
-  <form method="post" action="/approvals/{{ approval.id }}/{{ "decision" if decision else "answer" }}{{ "#context" if back == "room" }}">
+  <form method="post" action="/approvals/{{ approval.id }}/{{ "decision" if decision else "answer" }}">
     {{ parts.csrf() }}<input type="hidden" name="back" value="{{ back }}">
     {{ parts.problem(key) }}
     {% if decision %}
@@ -52,15 +52,11 @@
 {% endmacro %}
 <section id="requests" class="requests" aria-labelledby="requests-title" {% if oob %}hx-swap-oob="true"{% endif %}>
   {% set shown = pending | map(attribute="id") | map("string") | list %}
-  {% if rejected and rejected.form not in shown and back == "inbox" %}{{ parts.problem(rejected.form) }}{% endif %}
-  {% if rejected and rejected.form not in shown and back != "inbox" and rejected.form not in ("task", "tasks", "members", "message") %}{{ parts.problem(rejected.form) }}{% endif %}
-  {% if back != "inbox" and pending %}<h2 id="requests-title">Waiting for you</h2>{% endif %}
-  {% if back == "inbox" %}<h1 id="requests-title">{% if pending %}{{ pending | length }} waiting for you{% else %}Nothing is waiting for you{% endif %}</h1>{% endif %}
+  {% if back == "home" %}<h1 id="requests-title">{% if pending %}{{ pending | length }} {{ "thing needs" if pending | length == 1 else "things need" }} your answer{% else %}Nothing needs you right now{% endif %}</h1>
+  {% elif pending %}<h2 id="requests-title">Needs your answer</h2>{% endif %}
+  {% if rejected and rejected.form not in shown and rejected.form != "members" %}{{ parts.problem(rejected.form) }}{% endif %}
   {% for approval in pending %}
-  {{ card(approval, names[approval.requested_by], decisions_by_id.get(approval.decision_id), goals_by_id[approval.goal_id] if goals_by_id else none) }}
+  {{ card(approval, names[approval.requested_by], decisions_by_id.get(approval.decision_id)) }}
   {% endfor %}
-  {% if back == "inbox" and not pending %}
-  <p class="empty">When an agent wants a decision approved or has a question, it shows up here. Agents keep working on other tasks while they wait.</p>
-  <p><a class="button" href="/">See your goals</a></p>
-  {% endif %}
+  {% if back == "home" and not pending %}<p class="empty">When an agent has a question or wants a decision approved, you answer it here.</p>{% endif %}
 </section>

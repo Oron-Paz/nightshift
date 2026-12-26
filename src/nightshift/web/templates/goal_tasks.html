@@ -1,0 +1,28 @@
+{% extends "goal_base.html" %}
+{% import "parts.html" as parts with context %}
+{% block title %}Tasks for {{ goal.title }}, Nightshift{% endblock %}
+{% block tab %}
+<p class="about">Agents split the goal into tasks and take one each. You can add tasks too.</p>
+<div class="goal-columns one">
+  <div>
+    {% include "live/tasks.html" %}
+
+    <details class="add" id="add-task" {% if rejected and rejected.form == "task" %}open{% endif %}>
+      <summary class="button">Add a task</summary>
+      <form method="post" action="/goals/{{ goal.id }}/tasks">
+        {{ parts.csrf() }}
+        {{ parts.problem("task") }}
+        <label for="task-title">What needs doing</label>
+        <input id="task-title" name="title" required maxlength="{{ limits.TITLE }}" value="{{ parts.typed("task", "title") }}" {{ parts.describe("task") }}>
+        <label for="task-details">Details (optional)</label>
+        <textarea id="task-details" name="details" rows="3" maxlength="{{ limits.DETAILS }}">
+{{ parts.typed("task", "details") }}</textarea>
+        <button class="primary">Add task</button>
+      </form>
+    </details>
+
+    {% include "live/decisions.html" %}
+  </div>
+</div>
+<div hx-get="/goals/{{ goal.id }}/live?tab={{ tab }}" hx-trigger="every 20s" hx-swap="none"></div>
+{% endblock %}

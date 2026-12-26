@@ -1,4 +1,7 @@
 {% set oob = true %}
 <p id="announcer" class="visually-hidden" role="status" hx-swap-oob="true">{{ pending | length }} waiting for you.</p>
-{% include "live/inbox_count.html" %}
+{% include "live/waiting_count.html" %}
+{% include "live/side_goals.html" %}
 {% include "live/requests.html" %}
+{% include "live/goals.html" %}
+{% include "live/latest.html" %}

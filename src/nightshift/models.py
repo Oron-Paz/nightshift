@@ -75,6 +75,12 @@ class EventType(StrEnum):
     NOTE_DELETED = "note_deleted"
 
 
+class Theme(StrEnum):
+    SYSTEM = "system"
+    LIGHT = "light"
+    DARK = "dark"
+
+
 def one_of(column: str, values: type[StrEnum]) -> CheckConstraint:
     allowed = ", ".join(f"'{value}'" for value in values)
     return CheckConstraint(f"{column} IN ({allowed})", name=column)
@@ -221,6 +227,24 @@ class NoteRevision(Base):
     body: Mapped[str]
     saved_by: Mapped[UUID | None] = mapped_column(ForeignKey("agents.id"))
     saved_at: Mapped[datetime]
+
+
+class Preferences(Base):
+    """The owner's settings, in a single row. The row is missing until they first save it."""
+
+    __tablename__ = "preferences"
+    __table_args__ = (
+        CheckConstraint("id = 1", name="one_row"),
+        one_of("theme", Theme),
+        one_of("decision_policy", DecisionPolicy),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    theme: Mapped[str]
+    check_in_hours: Mapped[int]
+    decision_policy: Mapped[str]
+    requests_per_agent: Mapped[int]
+    tasks_per_agent: Mapped[int]
 
 
 class IdempotencyRecord(Base):

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% import "parts.html" as parts with context %}
-{% set heading = "Edit " ~ note.kind if note else "New note" %}
+{% set heading = "Edit " ~ note.kind if note else "Add context" %}
 {% block title %}{{ heading }}, Nightshift{% endblock %}
 {% macro choice(kind, name, meaning) %}
 <label class="choice">
@@ -11,11 +11,11 @@
 {% endmacro %}
 {% block content %}
 <header class="note-head">
-  <p class="back"><a href="{{ "/notes/" ~ note.id if note else "/notes" }}">{{ "Back to the note" if note else "All notes" }}</a></p>
+  <p class="back"><a href="{{ "/context/" ~ note.id if note else "/context" }}">{{ "Back to the " ~ note.kind if note else "All context" }}</a></p>
   <h1>{{ heading }}</h1>
 </header>
 <div class="write">
-  <form class="with-aside" method="post" action="{{ "/notes/" ~ note.id ~ "/edit" if note else "/notes" }}" {% if not note %}enctype="multipart/form-data"{% endif %}>
+  <form class="with-aside" method="post" action="{{ "/context/" ~ note.id ~ "/edit" if note else "/context" }}" {% if not note %}enctype="multipart/form-data"{% endif %}>
     {{ parts.csrf() }}
     {% if note %}<input type="hidden" name="version" value="{{ note.version }}" autocomplete="off">{% endif %}
     <div>
@@ -52,12 +52,12 @@
 {{ values.body }}</textarea>
       </div>
       <div class="save">
-        <button class="primary">{{ "Save changes" if note else "Save note" }}</button>
+        <button class="primary">{{ "Save changes" if note else "Save" }}</button>
         <p class="hint" id="body-hint">Plain text, up to {{ limits.NOTE_BODY }} characters. Leave out passwords and other secrets.</p>
       </div>
     </div>
     {% if note %}
-    <aside class="kinds" aria-label="How agents use this note">
+    <aside class="kinds" aria-label="How agents use this">
       <dl>
         <div>
           <dt><span class="kind kind-{{ note.kind }}">{{ parts.icon(note.kind) }}</span>{{ note.kind | capitalize }}</dt>
@@ -72,7 +72,7 @@
       <p class="hint" id="file-hint">Its text goes in the text box, so you can check it before you save.</p>
       <label for="file">A .md or .txt file</label>
       <input id="file" name="file" type="file" accept=".md,.txt" aria-describedby="file-hint">
-      <button formaction="/notes/import" formnovalidate>Put it in the text box</button>
+      <button formaction="/context/import" formnovalidate>Put it in the text box</button>
     </section>
     {% endif %}
   </form>

@@ -2,62 +2,28 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Form, Request, Response
-from sqlalchemy.orm import Session
 
 from nightshift.context import AppContext
 from nightshift.errors import NightshiftError
 from nightshift.models import Approval
-from nightshift.services import agents, approvals, goals
+from nightshift.services import approvals
 from nightshift.web.forms import FormText, Rejected, redirect, rejected
 from nightshift.web.goal_pages import goal_page
-from nightshift.web.room_pages import room_page
-from nightshift.web.templating import render_page
+from nightshift.web.home_pages import home_page
 
-Back = Annotated[Literal["goal", "inbox", "room"], Form()]
+Back = Annotated[Literal["goal", "home"], Form()]
 
 
 def add_routes(router: APIRouter, context: AppContext) -> None:
-    def inbox_page(
-        request: Request, session: Session, *, template: str = "inbox.html", rejected: Rejected | None = None
-    ) -> Response:
-        pending = approvals.list_pending(session)
-        goal_ids = {approval.goal_id for approval in pending}
-        decisions = [decision for goal_id in goal_ids for decision in approvals.list_decisions(session, goal_id)]
-        return render_page(
-            request,
-            session,
-            template,
-            now=context.now(),
-            status_code=rejected.status_code if rejected else 200,
-            pending=pending,
-            goals_by_id={goal_id: goals.get(session, goal_id) for goal_id in goal_ids},
-            decisions_by_id={decision.id: decision for decision in decisions},
-            names={agent.id: agent.name for agent in agents.list_all(session)},
-            rejected=rejected,
-            back="inbox",
-        )
-
     def refuse(request: Request, approval_id: UUID, back: str, problem: Rejected) -> Response:
         with context.database.transaction() as session:
             approval = session.get(Approval, approval_id)
-            if approval and back != "inbox":
-                show = room_page if back == "room" else goal_page
-                return show(context, request, session, approval.goal_id, rejected=problem)
-            return inbox_page(request, session, rejected=problem)
+            if approval and back == "goal":
+                return goal_page(context, request, session, approval.goal_id, rejected=problem)
+            return home_page(context, request, session, rejected=problem)
 
     def finished(request: Request, approval: Approval, back: str, notice: str) -> Response:
-        goal = f"/goals/{approval.goal_id}"
-        return redirect(request, {"inbox": "/inbox", "goal": goal, "room": f"{goal}/room#chat"}[back], notice)
-
-    @router.get("/inbox")
-    def show_inbox(request: Request) -> Response:
-        with context.database.transaction() as session:
-            return inbox_page(request, session)
-
-    @router.get("/inbox/live")
-    def refresh_inbox(request: Request) -> Response:
-        with context.database.transaction() as session:
-            return inbox_page(request, session, template="inbox_live.html")
+        return redirect(request, f"/goals/{approval.goal_id}" if back == "goal" else "/", notice)
 
     @router.post("/approvals/{approval_id:uuid}/decision")
     def resolve_decision(
@@ -65,7 +31,7 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
         approval_id: UUID,
         verdict: Annotated[Literal["approve", "reject"], Form()],
         note: FormText = "",
-        back: Back = "inbox",
+        back: Back = "home",
     ) -> Response:
         approve = verdict == "approve"
         try:
@@ -79,7 +45,7 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
 
     @router.post("/approvals/{approval_id:uuid}/answer")
     def answer_question(
-        request: Request, approval_id: UUID, choice: FormText = "", typed: FormText = "", back: Back = "inbox"
+        request: Request, approval_id: UUID, choice: FormText = "", typed: FormText = "", back: Back = "home"
     ) -> Response:
         try:
             with context.database.transaction() as session:

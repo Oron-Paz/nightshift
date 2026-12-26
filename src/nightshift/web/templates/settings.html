@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% import "parts.html" as parts with context %}
+{% block title %}Settings, Nightshift{% endblock %}
+{% macro number(name, label, hint, most) %}
+<div>
+  <label for="{{ name }}">{{ label }}</label>
+  <p class="hint" id="{{ name }}-hint">{{ hint }}</p>
+  <input id="{{ name }}" name="{{ name }}" type="number" min="1" max="{{ most }}" required value="{{ values[name] }}" aria-describedby="{{ name }}-hint">
+</div>
+{% endmacro %}
+{% block content %}
+<div class="narrow">
+  <h1>Settings</h1>
+  <form class="stack" method="post" action="/settings">
+    {{ parts.csrf() }}
+    {{ parts.problem("settings") }}
+    <div>
+      <label for="theme">Appearance</label>
+      <select id="theme" name="theme">{% for value, label in (("system", "Match my device"), ("light", "Light"), ("dark", "Dark")) %}<option value="{{ value }}" {% if values["theme"] == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    </div>
+    <div>
+      <label for="decision_policy">When an agent proposes a decision on a new goal</label>
+      <p class="hint" id="policy-hint">You can change this for each goal. Existing goals keep their choice.</p>
+      <select id="decision_policy" name="decision_policy" aria-describedby="policy-hint">{% for value, label in (("owner", "Ask me first"), ("auto", "Approve it automatically")) %}<option value="{{ value }}" {% if values["decision_policy"] == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    </div>
+    {{ number("check_in_hours", "Hours between check-ins", "This changes the instruction below. Agents you already connected keep the old one until you paste the new one into them.", limits.MAX_CHECK_IN_HOURS) }}
+    {{ number("requests_per_agent", "Requests waiting for you, per agent on each goal", "At this number, an agent has to wait for your answers before it asks again.", limits.MAX_REQUESTS_PER_AGENT) }}
+    {{ number("tasks_per_agent", "Tasks held at once, per agent on each goal", "A lower number leaves more tasks for the other agents.", limits.MAX_TASKS_PER_AGENT) }}
+    <button class="primary">Save settings</button>
+  </form>
+  {{ parts.copyable("instruction", "Standing instruction for your agents", instruction) }}
+  {{ parts.copyable("server-address", "Server address for agents", mcp_url) }}
+  <p class="hint">Nightshift {{ version }} at {{ public_url }}. The address and your password are set in the server's .env file.</p>
+</div>
+{% endblock %}

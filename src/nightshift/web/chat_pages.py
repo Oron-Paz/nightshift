@@ -1,0 +1,112 @@
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from functools import partial
+from uuid import UUID
+
+from fastapi import APIRouter, Request, Response
+from sqlalchemy.orm import Session
+
+from nightshift.context import AppContext
+from nightshift.errors import NightshiftError
+from nightshift.models import Event
+from nightshift.services import agents, approvals, events, goals, updates
+from nightshift.web import timeline
+from nightshift.web.forms import FormText, Rejected, redirect, rejected
+from nightshift.web.templating import render_page
+
+FEED_PAGE = 50
+
+Fetch = Callable[..., list[Event]]
+
+
+@dataclass(frozen=True)
+class Feed:
+    rows: Sequence[timeline.Entry | timeline.Run]
+    resolved: list[timeline.Entry]
+    earlier: int | None
+    latest: int
+
+
+def chat_page(
+    context: AppContext,
+    request: Request,
+    session: Session,
+    goal_id: UUID,
+    *,
+    before: int | None = None,
+    after: int | None = None,
+    rejected: Rejected | None = None,
+) -> Response:
+    names = {agent.id: agent.name for agent in agents.list_all(session)}
+    pending = approvals.list_pending(session, goal_id)
+    return render_page(
+        request,
+        session,
+        "goal_chat.html" if after is None else "chat_live.html",
+        now=context.now(),
+        status_code=rejected.status_code if rejected else 200,
+        tab="chat",
+        goal=goals.get(session, goal_id),
+        has_members=any(not agent.revoked_at for agent in goals.members(session, goal_id)),
+        names=names,
+        feed=_feed(partial(events.timeline, session, goal_id), names, before=before, after=after),
+        before=before,
+        pending=pending,
+        waiting={str(approval.decision_id or approval.id): approval for approval in pending},
+        verdicts={str(decision.id): decision.status for decision in approvals.list_decisions(session, goal_id)},
+        rejected=rejected,
+    )
+
+
+def _feed(fetch: Fetch, names: dict[UUID, str], *, before: int | None, after: int | None) -> Feed:
+    if after is None:
+        page = fetch(before=before, limit=FEED_PAGE + 1)
+        found, more = page[:FEED_PAGE], len(page) > FEED_PAGE
+    else:
+        found, more = _newer(fetch, after), False
+    entries = timeline.entries(found[::-1], names)
+    if after is None:
+        rows = timeline.folded(timeline.grouped(entries))
+    elif found:
+        shown_last = timeline.entries(fetch(before=found[-1].id, limit=1), names)
+        rows = timeline.grouped([*shown_last, *entries])[len(shown_last) :]
+    else:
+        rows = entries
+    return Feed(
+        rows=rows,
+        resolved=[entry for entry in entries if after is not None and entry.is_verdict],
+        earlier=found[-1].id if more else None,
+        latest=max([after or 0, *(event.id for event in found)]),
+    )
+
+
+def _newer(fetch: Fetch, after: int) -> list[Event]:
+    found: list[Event] = []
+    while page := fetch(before=found[-1].id if found else None, limit=FEED_PAGE):
+        new = [event for event in page if event.id > after]
+        found += new
+        if len(new) < len(page):
+            break
+    return found
+
+
+def add_routes(router: APIRouter, context: AppContext) -> None:
+    @router.get("/goals/{goal_id:uuid}/chat")
+    def show_chat(request: Request, goal_id: UUID, before: int | None = None) -> Response:
+        with context.database.transaction() as session:
+            return chat_page(context, request, session, goal_id, before=before)
+
+    @router.get("/goals/{goal_id:uuid}/chat/live")
+    def refresh_chat(request: Request, goal_id: UUID, after: int = 0) -> Response:
+        with context.database.transaction() as session:
+            return chat_page(context, request, session, goal_id, after=after)
+
+    @router.post("/goals/{goal_id:uuid}/chat")
+    def post_message(request: Request, goal_id: UUID, text: FormText = "") -> Response:
+        try:
+            with context.database.transaction() as session:
+                updates.post_as_owner(session, goal_id, text, now=context.now())
+        except NightshiftError as error:
+            with context.database.transaction() as session:
+                return chat_page(context, request, session, goal_id, rejected=rejected("message", error, text=text))
+        return redirect(request, f"/goals/{goal_id}/chat")

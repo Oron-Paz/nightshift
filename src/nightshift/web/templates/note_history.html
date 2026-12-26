@@ -3,7 +3,7 @@
 {% block title %}History of {{ note.title }}, Nightshift{% endblock %}
 {% block content %}
 <header class="note-head">
-  <p class="back"><a href="/notes/{{ note.id }}">Back to the note</a></p>
+  <p class="back"><a href="/context/{{ note.id }}">Back to the {{ note.kind }}</a></p>
   <h1 dir="auto">History of {{ note.title }}</h1>
 </header>
 <div class="history">
@@ -26,7 +26,7 @@
         <p class="saved-by">{% if shown.saved_by %}{{ parts.avatar(names[shown.saved_by]) }}{% endif %}<span>Saved {{ parts.ago(shown.saved_at) }} by {{ parts.author(shown.saved_by) }}</span></p>
       </div>
       {% if shown.version != note.version %}
-      <form method="post" action="/notes/{{ note.id }}/restore">
+      <form method="post" action="/context/{{ note.id }}/restore">
         {{ parts.csrf() }}
         <input type="hidden" name="restore" value="{{ shown.version }}">
         <input type="hidden" name="version" value="{{ note.version }}">

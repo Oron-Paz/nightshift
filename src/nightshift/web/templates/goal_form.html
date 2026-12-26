@@ -3,7 +3,7 @@
 {% block title %}{{ heading }}, Nightshift{% endblock %}
 {% block content %}
 <div class="narrow goal-form">
-  <p class="back"><a href="{{ "/goals/" ~ goal.id if goal else "/" }}">{{ "Back to the goal" if goal else "All goals" }}</a></p>
+  <p class="back"><a href="{{ "/goals/" ~ goal.id if goal else "/" }}">{{ "Back to the goal" if goal else "Home" }}</a></p>
   <h1>{{ heading }}</h1>
   <form class="stack" method="post" action="{{ "/goals/" ~ goal.id ~ "/edit" if goal else "/goals" }}">
     {{ parts.csrf() }}

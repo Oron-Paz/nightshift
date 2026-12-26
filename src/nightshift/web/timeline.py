@@ -5,9 +5,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from nightshift.models import ActorType, Agent, Event, EventType
+from nightshift.models import ActorType, Event, EventType
 
-HOURS_SHOWN = 24
 CONTINUES_WITHIN = timedelta(minutes=10)
 SHORTEST_RUN = 4
 OWNER = "You"
@@ -111,17 +110,6 @@ class Run:
         return list({entry.actor: entry for entry in self.entries}.values())
 
 
-@dataclass(frozen=True)
-class Lane:
-    name: str
-    hours: list[bool]
-    last_active: datetime | None
-
-    @property
-    def active_hours(self) -> int:
-        return sum(self.hours)
-
-
 def entries(events: Iterable[Event], names: Mapping[UUID, str]) -> list[Entry]:
     return [_entry(event, names) for event in events]
 
@@ -188,24 +176,6 @@ def blocks(text: str) -> list[Block]:
     for block in found:
         block.text = block.text.strip("\n")
     return [block for block in found if block.items or block.text.strip()]
-
-
-def activity(events: Iterable[Event], members: Iterable[Agent], *, now: datetime) -> list[Lane]:
-    times: dict[UUID | None, list[datetime]] = {}
-    for event in events:
-        if event.actor_type != ActorType.SYSTEM:
-            times.setdefault(event.actor_id, []).append(event.created_at)
-    rows: list[tuple[UUID | None, str]] = [(agent.id, agent.name) for agent in members]
-    return [_lane(name, times.get(actor, []), now) for actor, name in [*rows, (None, OWNER)]]
-
-
-def _lane(name: str, times: list[datetime], now: datetime) -> Lane:
-    hours = [False] * HOURS_SHOWN
-    for time in times:
-        hours_ago = max(0, int((now - time) / timedelta(hours=1)))
-        if hours_ago < HOURS_SHOWN:
-            hours[HOURS_SHOWN - 1 - hours_ago] = True
-    return Lane(name, hours, max(times, default=None))
 
 
 def _entry(event: Event, names: Mapping[UUID, str]) -> Entry:

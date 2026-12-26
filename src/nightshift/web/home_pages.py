@@ -1,0 +1,54 @@
+from fastapi import APIRouter, Request, Response
+from sqlalchemy.orm import Session
+
+from nightshift.context import AppContext
+from nightshift.models import GoalStatus
+from nightshift.services import agents, approvals, events, goals
+from nightshift.web import progress
+from nightshift.web.forms import Rejected
+from nightshift.web.templating import render_page
+
+ORDER = (GoalStatus.ACTIVE, GoalStatus.PAUSED, GoalStatus.DONE, GoalStatus.CANCELLED)
+ENDED = (GoalStatus.DONE, GoalStatus.CANCELLED)
+
+
+def home_page(
+    context: AppContext, request: Request, session: Session, *, live: bool = False, rejected: Rejected | None = None
+) -> Response:
+    now = context.now()
+    everyone = agents.list_all(session)
+    names = {agent.id: agent.name for agent in everyone}
+    pending = approvals.list_pending(session)
+    waiting = [approval.goal_id for approval in pending]
+    rows = [progress.of_goal(session, goal, waiting.count(goal.id), now=now) for goal in goals.list_all(session)]
+    rows.sort(key=lambda row: (row.waiting == 0, ORDER.index(GoalStatus(row.goal.status))))
+    decisions = [decision for goal_id in set(waiting) for decision in approvals.list_decisions(session, goal_id)]
+    return render_page(
+        request,
+        session,
+        "home_live.html" if live else "home.html",
+        now=now,
+        status_code=rejected.status_code if rejected else 200,
+        current=[row for row in rows if row.goal.status not in ENDED],
+        ended=[row for row in rows if row.goal.status in ENDED],
+        has_agents=any(not agent.revoked_at for agent in everyone),
+        pending=pending,
+        names=names,
+        goal_titles={row.goal.id: row.goal.title for row in rows},
+        decisions_by_id={decision.id: decision for decision in decisions},
+        latest=progress.latest(events.recent(session, limit=progress.EVENTS_SEARCHED), names),
+        rejected=rejected,
+        back="home",
+    )
+
+
+def add_routes(router: APIRouter, context: AppContext) -> None:
+    @router.get("/")
+    def show_home(request: Request) -> Response:
+        with context.database.transaction() as session:
+            return home_page(context, request, session)
+
+    @router.get("/live")
+    def refresh_home(request: Request) -> Response:
+        with context.database.transaction() as session:
+            return home_page(context, request, session, live=True)

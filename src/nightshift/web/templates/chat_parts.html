@@ -1,7 +1,5 @@
 {% import "parts.html" as parts with context %}
 
-{% macro room_link(entry) %}{% if goal_titles %}<a class="in-goal" href="/goals/{{ entry.goal_id }}/room" dir="auto"><span class="visually-hidden">in </span>{{ goal_titles[entry.goal_id] }}</a>{% endif %}{% endmacro %}
-
 {% macro words(entry) %}
 <blockquote dir="auto">
   {% for block in entry.blocks %}
@@ -22,7 +20,7 @@
 <p class="request-state" id="state-{{ entry.request }}" {% if oob %}hx-swap-oob="true"{% endif %}>
   {% if approval %}
   <span class="waiting">Waiting for you</span>
-  <a class="button" href="{% if not goal %}/goals/{{ entry.goal_id }}/room{% endif %}#request-{{ approval.id }}">{{ "Answer" if entry.is_question else "Review" }}</a>
+  <a class="button" href="/goals/{{ entry.goal_id }}#request-{{ approval.id }}">{{ "Answer" if entry.is_question else "Review" }}</a>
   {% elif verdict %}
   <span class="verdict-{{ verdict }}">{{ parts.icon("cancelled" if verdict == "rejected" else "done") }}{{ verdict | capitalize }}</span>
   {% endif %}
@@ -32,7 +30,7 @@
 {% macro message(entry) %}
 <li id="event-{{ entry.id }}" data-at="{{ entry.at.isoformat() }}" class="bubble {{ "from-agent" if entry.by_agent else "from-owner" }}{{ " continues" if entry.continues }}">
   {% if entry.by_agent %}{{ parts.avatar(entry.actor) }}{% endif %}
-  <p class="byline"><span><bdi class="actor">{{ entry.actor }}</bdi>{% if entry.by_agent %} (agent){% endif %}</span> {{ room_link(entry) }} {{ parts.time_only(entry.at) }}</p>
+  <p class="byline"><span><bdi class="actor">{{ entry.actor }}</bdi>{% if entry.by_agent %} (agent){% endif %}</span> {{ parts.time_only(entry.at) }}</p>
   <div class="words{{ " is-request" if entry.is_request }}">
     {% if entry.is_request %}
     <p class="lead">{{ entry.before }}</p>
@@ -46,7 +44,7 @@
 </li>
 {% endmacro %}
 
-{% macro minor_words(entry) %}<span><bdi>{{ entry.actor }}</bdi>{% if entry.by_agent %}<span class="visually-hidden"> (agent)</span>{% endif %} {{ entry.before }}{% if entry.subject %} <q dir="auto">{{ entry.subject }}</q>{% endif %}{% if entry.after %} {{ entry.after }}{% endif %}</span> {{ room_link(entry) }} {{ parts.time_only(entry.at) }}{% endmacro %}
+{% macro minor_words(entry) %}<span><bdi>{{ entry.actor }}</bdi>{% if entry.by_agent %}<span class="visually-hidden"> (agent)</span>{% endif %} {{ entry.before }}{% if entry.subject %} <q dir="auto">{{ entry.subject }}</q>{% endif %}{% if entry.after %} {{ entry.after }}{% endif %}</span> {{ parts.time_only(entry.at) }}{% endmacro %}
 
 {% macro minor_class(entry) %}routine{% if entry.by_agent %} by-{{ brands[entry.actor] or "other" }}{% endif %}{% endmacro %}
 

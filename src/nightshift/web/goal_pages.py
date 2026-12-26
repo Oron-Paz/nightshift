@@ -1,7 +1,6 @@
-from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Form, Request, Response
@@ -9,30 +8,19 @@ from sqlalchemy.orm import Session
 
 from nightshift.context import AppContext
 from nightshift.errors import NightshiftError
-from nightshift.models import Agent, DecisionPolicy, DecisionStatus, Goal, GoalStatus, Task, TaskStatus
-from nightshift.services import agents, approvals, events, goals, tasks
-from nightshift.web import deadline, timeline
+from nightshift.models import DecisionPolicy, DecisionStatus, Goal, GoalStatus, Task, TaskStatus
+from nightshift.services import agents, approvals, events, goals, notes, preferences, tasks
+from nightshift.web import deadline, progress
 from nightshift.web.forms import FormText, Rejected, redirect, rejected
 from nightshift.web.templating import render_page
 
-TIMELINE_PAGE = 30
-ACTIVITY_EVENTS = 500
+Tab = Literal["overview", "tasks"]
 STATUS_NOTICES = {
     GoalStatus.ACTIVE: "Goal resumed. Agents can work on it again.",
     GoalStatus.PAUSED: "Goal paused. Agents can't change it until you resume.",
     GoalStatus.DONE: "Goal marked done.",
     GoalStatus.CANCELLED: "Goal cancelled.",
 }
-
-
-@dataclass(frozen=True)
-class GoalRow:
-    goal: Goal
-    waiting: int
-    done: int
-    total: int
-    members: list[Agent]
-    last_active: datetime
 
 
 @dataclass(frozen=True)
@@ -48,38 +36,36 @@ def goal_page(
     request: Request,
     session: Session,
     goal_id: UUID,
+    tab: Tab = "overview",
     *,
-    template: str = "goal.html",
-    before: int | None = None,
+    live: bool = False,
     rejected: Rejected | None = None,
 ) -> Response:
     now = context.now()
     goal = goals.get(session, goal_id)
     everyone = agents.list_all(session)
     members = goals.members(session, goal_id)
-    member_ids = {agent.id for agent in members}
     names = {agent.id: agent.name for agent in everyone}
-    page = events.timeline(session, goal_id, before=before, limit=TIMELINE_PAGE + 1)
-    recent = events.timeline(session, goal_id, limit=ACTIVITY_EVENTS)
+    pending = approvals.list_pending(session, goal_id)
     decisions = approvals.list_decisions(session, goal_id)
+    recent = events.timeline(session, goal_id, limit=progress.EVENTS_SEARCHED)
     return render_page(
         request,
         session,
-        template,
+        "goal_live.html" if live else f"goal_{tab}.html",
         now=now,
         status_code=rejected.status_code if rejected else 200,
+        tab=tab,
         goal=goal,
         names=names,
         members=members,
-        candidates=[agent for agent in everyone if agent.id not in member_ids and not agent.revoked_at],
-        pending=approvals.list_pending(session, goal_id),
+        candidates=[agent for agent in everyone if agent not in members and not agent.revoked_at],
+        pending=pending,
         decisions_by_id={decision.id: decision for decision in decisions},
         resolved=[decision for decision in decisions if decision.status != DecisionStatus.PROPOSED][::-1],
         tasks=_group(tasks.list_for_goal(session, goal_id), now),
-        lanes=timeline.activity(recent, members, now=now),
-        entries=timeline.entries(page[:TIMELINE_PAGE], names),
-        older=page[TIMELINE_PAGE - 1].id if len(page) > TIMELINE_PAGE else None,
-        before=before,
+        progress=progress.of_goal(session, goal, len(pending), now=now),
+        latest=progress.latest(recent, names),
         rejected=rejected,
         back="goal",
     )
@@ -91,18 +77,6 @@ def _group(all_tasks: list[Task], now: datetime) -> TaskGroups:
         open=[task for task in all_tasks if tasks.is_claimable(task, now=now)],
         done=[task for task in all_tasks if task.status == TaskStatus.DONE][::-1],
         cancelled=[task for task in all_tasks if task.status == TaskStatus.CANCELLED],
-    )
-
-
-def _goal_row(session: Session, goal: Goal, waiting: int) -> GoalRow:
-    counted = [task for task in tasks.list_for_goal(session, goal.id) if task.status != TaskStatus.CANCELLED]
-    return GoalRow(
-        goal=goal,
-        waiting=waiting,
-        done=sum(task.status == TaskStatus.DONE for task in counted),
-        total=len(counted),
-        members=goals.members(session, goal.id),
-        last_active=events.timeline(session, goal.id, limit=1)[0].created_at,
     )
 
 
@@ -136,41 +110,12 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
             rejected=rejected,
         )
 
-    @router.get("/")
-    def list_goals(request: Request) -> Response:
-        with context.database.transaction() as session:
-            pending = approvals.list_pending(session)
-            waiting = Counter(approval.goal_id for approval in pending)
-            rows = [_goal_row(session, goal, waiting[goal.id]) for goal in goals.list_all(session)]
-            order = [GoalStatus.ACTIVE, GoalStatus.PAUSED, GoalStatus.DONE, GoalStatus.CANCELLED]
-            rows.sort(key=lambda row: (row.waiting == 0, order.index(GoalStatus(row.goal.status))))
-            ended = (GoalStatus.DONE, GoalStatus.CANCELLED)
-            everyone = agents.list_all(session)
-            working = [agent for agent in everyone if not agent.revoked_at]
-            now = context.now()
-            return render_page(
-                request,
-                session,
-                "goals.html",
-                now=now,
-                lanes=timeline.activity(events.recent(session, limit=ACTIVITY_EVENTS), working, now=now),
-                current=[row for row in rows if row.waiting or row.goal.status not in ended],
-                ended=[row for row in rows if not row.waiting and row.goal.status in ended],
-                has_agents=bool(working),
-                pending=pending,
-                names={agent.id: agent.name for agent in everyone},
-                titles={row.goal.id: row.goal.title for row in rows},
-                decisions_by_id={
-                    decision.id: decision
-                    for goal_id in waiting
-                    for decision in approvals.list_decisions(session, goal_id)
-                },
-            )
-
     @router.get("/goals/new")
     def new_goal(request: Request) -> Response:
         with context.database.transaction() as session:
-            return form_page(request, session, {"decision_policy": DecisionPolicy.OWNER, "agent_ids": []})
+            return form_page(
+                request, session, {"decision_policy": preferences.get(session).decision_policy, "agent_ids": []}
+            )
 
     @router.post("/goals")
     def create_goal(
@@ -200,14 +145,36 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
         return redirect(request, f"/goals/{goal.id}", "Goal created. Your agents will see it next time they check in.")
 
     @router.get("/goals/{goal_id:uuid}")
-    def show_goal(request: Request, goal_id: UUID, before: int | None = None) -> Response:
+    def show_goal(request: Request, goal_id: UUID) -> Response:
         with context.database.transaction() as session:
-            return goal_page(context, request, session, goal_id, before=before)
+            return goal_page(context, request, session, goal_id)
 
     @router.get("/goals/{goal_id:uuid}/live")
-    def refresh_goal(request: Request, goal_id: UUID, before: int | None = None) -> Response:
+    def refresh_goal(request: Request, goal_id: UUID, tab: Tab = "overview") -> Response:
         with context.database.transaction() as session:
-            return goal_page(context, request, session, goal_id, template="goal_live.html", before=before)
+            return goal_page(context, request, session, goal_id, tab, live=True)
+
+    @router.get("/goals/{goal_id:uuid}/tasks")
+    def show_tasks(request: Request, goal_id: UUID) -> Response:
+        with context.database.transaction() as session:
+            return goal_page(context, request, session, goal_id, "tasks")
+
+    @router.get("/goals/{goal_id:uuid}/context")
+    def show_goal_context(request: Request, goal_id: UUID) -> Response:
+        with context.database.transaction() as session:
+            written = notes.list_for_goal(session, goal_id)
+            return render_page(
+                request,
+                session,
+                "goal_context.html",
+                now=context.now(),
+                tab="context",
+                goal=goals.get(session, goal_id),
+                pending=approvals.list_pending(session, goal_id),
+                own=[note for note in written if note.goal_id],
+                shared=[note for note in written if not note.goal_id],
+                names={agent.id: agent.name for agent in agents.list_all(session)},
+            )
 
     @router.get("/goals/{goal_id:uuid}/edit")
     def edit_goal(request: Request, goal_id: UUID) -> Response:
@@ -287,8 +254,8 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
         except NightshiftError as error:
             problem = rejected("task", error, title=title, details=details)
             with context.database.transaction() as session:
-                return goal_page(context, request, session, goal_id, rejected=problem)
-        return redirect(request, f"/goals/{goal_id}", "Task added.")
+                return goal_page(context, request, session, goal_id, "tasks", rejected=problem)
+        return redirect(request, f"/goals/{goal_id}/tasks", "Task added.")
 
     @router.post("/goals/{goal_id:uuid}/tasks/{task_id:uuid}/cancel")
     def cancel_task(request: Request, goal_id: UUID, task_id: UUID) -> Response:
@@ -297,5 +264,5 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
                 tasks.cancel(session, task_id, now=context.now())
         except NightshiftError as error:
             with context.database.transaction() as session:
-                return goal_page(context, request, session, goal_id, rejected=rejected("tasks", error))
-        return redirect(request, f"/goals/{goal_id}", "Task cancelled.")
+                return goal_page(context, request, session, goal_id, "tasks", rejected=rejected("tasks", error))
+        return redirect(request, f"/goals/{goal_id}/tasks", "Task cancelled.")

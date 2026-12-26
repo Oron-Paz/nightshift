@@ -1,4 +1,4 @@
-{% import "room_parts.html" as chat with context %}
+{% import "chat_parts.html" as chat with context %}
 {% set days = namespace(last="") %}
 {% for row in feed.rows %}
 {% set day = (row.entries[0] if row.entries else row).at | utc_day %}

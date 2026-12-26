@@ -3,27 +3,27 @@
 {% block title %}{{ note.title }}, Nightshift{% endblock %}
 {% block content %}
 <header class="note-head">
-  <p class="back"><a href="/notes">All notes</a></p>
+  <p class="back"><a href="/context">All context</a></p>
   <div class="page-head">
     <h1 dir="auto">{{ note.title }}</h1>
     <div class="actions">
-      <a class="button" href="/notes/{{ note.id }}/history">History</a>
-      <a class="button primary" href="/notes/{{ note.id }}/edit">Edit</a>
+      <a class="button" href="/context/{{ note.id }}/history">History</a>
+      <a class="button primary" href="/context/{{ note.id }}/edit">Edit</a>
       <details class="menu" id="note-menu">
         <summary aria-label="More actions">{{ parts.icon("more") }}</summary>
         <div>
-          <a class="button" href="/notes/{{ note.id }}/download" download>Download</a>
-          {{ parts.confirm("delete-note", "Delete", "Agents will stop seeing this note, and you won't be able to bring it back here. Download it first if you might want it.", "/notes/" ~ note.id ~ "/delete", "Yes, delete it") }}
+          <a class="button" href="/context/{{ note.id }}/download" download>Download</a>
+          {{ parts.confirm("delete-note", "Delete", "Agents will stop seeing this, and you won't be able to bring it back here. Download it first if you might want it.", "/context/" ~ note.id ~ "/delete", "Yes, delete it") }}
         </div>
       </details>
     </div>
   </div>
-  <p class="saved-by">{% if note.updated_by %}{{ parts.avatar(names[note.updated_by]) }}{% endif %}<span>{% if goal %}{{ note.kind | capitalize }} for <a href="/goals/{{ goal.id }}/room" dir="auto">{{ goal.title }}</a>{% else %}Shared guide{% endif %}. Version {{ note.version }}, saved {{ parts.ago(note.updated_at) }} by {{ parts.author(note.updated_by) }}.</span></p>
+  <p class="saved-by">{% if note.updated_by %}{{ parts.avatar(names[note.updated_by]) }}{% endif %}<span>{% if goal %}{{ note.kind | capitalize }} for <a href="/goals/{{ goal.id }}/context" dir="auto">{{ goal.title }}</a>{% else %}Shared guide{% endif %}. Version {{ note.version }}, saved {{ parts.ago(note.updated_at) }} by {{ parts.author(note.updated_by) }}.</span></p>
 </header>
 <div class="with-aside">
   <pre class="note-text" dir="auto">
 {{ note.body }}</pre>
-  <aside class="kinds" aria-label="How agents use this note">
+  <aside class="kinds" aria-label="How agents use this">
     <dl>
       <div>
         <dt><span class="kind kind-{{ note.kind }}">{{ parts.icon(note.kind) }}</span>{{ note.kind | capitalize }}</dt>

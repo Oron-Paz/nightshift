@@ -1,0 +1,23 @@
+{% import "parts.html" as parts with context %}
+{% macro table(items) %}
+<ul class="goals">
+  {% for row in items %}
+  <li>
+    <a href="/goals/{{ row.goal.id }}">
+      <span class="goal-name">
+        <span class="goal-title" dir="auto">{{ row.goal.title }}</span>
+        <span class="goal-doing">{{ parts.doing(row) }}</span>
+      </span>
+      <span class="goal-facts">{% if row.waiting %}<span class="waiting">{{ row.waiting }} waiting for you</span>{% endif %}{% if row.total %}<span class="goal-progress"><progress max="{{ row.total }}" value="{{ row.done }}" aria-hidden="true"></progress>{{ row.done }} of {{ row.total }} tasks done</span>{% endif %}{% if row.goal.deadline %}<span>Due {{ row.goal.deadline | relative_to(now) }}</span>{% endif %}</span>
+      <span class="faces">{% for agent in row.members[:4] %}{{ parts.avatar(agent.name) }}{% endfor %}{% if row.members | length > 4 %}<span class="meta">+{{ row.members | length - 4 }}</span>{% endif %}<span class="visually-hidden">{{ row.members | length }} {{ "agent" if row.members | length == 1 else "agents" }}</span></span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+<div id="goal-list" {% if oob %}hx-swap-oob="true"{% endif %}>
+  {% if current %}{{ table(current) }}{% else %}<p class="empty blank">No goals in progress. Start a new one, or reopen a finished one from its page.</p>{% endif %}
+  {% if ended %}
+  <details class="more" id="ended" {% if not current %}open{% endif %}><summary>Finished and cancelled ({{ ended | length }})</summary>{{ table(ended) }}</details>
+  {% endif %}
+</div>

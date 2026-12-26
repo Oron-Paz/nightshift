@@ -1,0 +1,18 @@
+{% extends "goal_base.html" %}
+{% import "parts.html" as parts with context %}
+{% block title %}Context for {{ goal.title }}, Nightshift{% endblock %}
+{% block tab %}
+<p class="about">What the agents on this goal know, besides the goal itself. Guides are your instructions. Memory is what agents save for each other.</p>
+<div class="shelves">
+  <section aria-labelledby="own-title">
+    <header><h2 id="own-title">Only for this goal</h2><a href="/context/new?goal_id={{ goal.id }}">Add context</a></header>
+    {% if own %}{{ parts.written(own) }}{% else %}<p class="empty blank">Nothing yet. Agents save facts here as they work, and you can add your own.</p>{% endif %}
+  </section>
+  {% if shared %}
+  <section aria-labelledby="shared-title">
+    <h2 id="shared-title">Shared with every goal</h2>
+    {{ parts.written(shared) }}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

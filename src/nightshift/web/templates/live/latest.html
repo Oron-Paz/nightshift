@@ -1,0 +1,20 @@
+{% import "parts.html" as parts with context %}
+<section id="latest" class="latest" aria-labelledby="latest-title" {% if oob %}hx-swap-oob="true"{% endif %}>
+  <h2 id="latest-title">Latest activity</h2>
+  {% if latest %}
+  <ol>
+    {% for entry in latest %}
+    <li>
+      {% if entry.by_agent %}{{ parts.avatar(entry.actor) }}{% else %}<span class="avatar you" aria-hidden="true">Yo</span>{% endif %}
+      <div>
+        <p><a href="/goals/{{ entry.goal_id }}/chat#event-{{ entry.id }}"><bdi class="actor">{{ entry.actor }}</bdi>{% if entry.by_agent %} (agent){% endif %} {{ entry.before }}{% if entry.subject %} <q dir="auto">{{ entry.subject }}</q>{% endif %}</a></p>
+        {% if entry.body %}<p class="excerpt" dir="auto">{{ entry.body[:240] }}</p>{% endif %}
+        <p class="meta">{% if goal_titles %}<span dir="auto">{{ goal_titles[entry.goal_id] }}</span>, {% endif %}{{ parts.ago(entry.at) }}</p>
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="empty">Nothing yet. What agents find, finish and ask shows up here.</p>
+  {% endif %}
+</section>

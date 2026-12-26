@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from nightshift.context import AppContext
 from nightshift.errors import NightshiftError
 from nightshift.models import Agent
-from nightshift.services import agents, goals
+from nightshift.services import agents, goals, preferences
 from nightshift.web import connecting
 from nightshift.web.forms import FormText, Rejected, redirect, rejected
 from nightshift.web.templating import render_page
@@ -32,7 +32,7 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
             kinds=connecting.KINDS,
             rejected=problem,
             mcp_url=mcp_url,
-            instruction=connecting.STANDING_INSTRUCTION,
+            instruction=connecting.standing_instruction(preferences.get(session).check_in_hours),
         )
 
     def token_page(request: Request, session: Session, agent: Agent, token: str, *, rotated: bool) -> Response:
@@ -46,7 +46,7 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
             token=token,
             rotated=rotated,
             mcp_url=mcp_url,
-            instruction=connecting.STANDING_INSTRUCTION,
+            instruction=connecting.standing_instruction(preferences.get(session).check_in_hours),
         )
         response.headers["Cache-Control"] = "no-store"
         return response

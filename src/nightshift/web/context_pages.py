@@ -20,7 +20,7 @@ from nightshift.web.templating import render_page
 
 VERSIONS_SHOWN = 50
 FILE_TYPES = (".md", ".txt")
-DELETED_WHILE_EDITING = "This note was deleted while you were editing. Your text is below, ready to save as a new note."
+DELETED_WHILE_EDITING = "This was deleted while you were editing. Your text is below, ready to save again."
 
 
 @dataclass(frozen=True)
@@ -105,7 +105,7 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
             rejected=problem,
         )
 
-    @router.get("/notes")
+    @router.get("/context")
     def list_notes(request: Request) -> Response:
         with context.database.transaction() as session:
             everything = notes.list_all(session)
@@ -117,19 +117,19 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
             return render_page(
                 request,
                 session,
-                "notes.html",
+                "context.html",
                 now=context.now(),
                 shared=[note for note in everything if note.goal_id is None],
                 shelves=[shelf for shelf in shelves if shelf.notes or shelf.goal.status in open_statuses],
                 names=_names(session),
             )
 
-    @router.get("/notes/new")
+    @router.get("/context/new")
     def new_note(request: Request, kind: NoteKind = NoteKind.GUIDE, goal_id: UUID | None = None) -> Response:
         with context.database.transaction() as session:
             return form_page(request, session, {"kind": kind, "goal_id": goal_id, "title": "", "body": ""})
 
-    @router.post("/notes")
+    @router.post("/context")
     def create_note(
         request: Request,
         title: FormText = "",
@@ -144,9 +144,13 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
             values = {"kind": kind, "goal_id": goal_id, "title": title, "body": body}
             with context.database.transaction() as session:
                 return form_page(request, session, values, problem=rejected("note", error))
-        return redirect(request, f"/notes/{note.id}", "Note saved. Agents can read it from their next check-in.")
+        return redirect(
+            request,
+            f"/context/{note.id}",
+            f"{note.kind.capitalize()} saved. Agents can read it from their next check-in.",
+        )
 
-    @router.post("/notes/import")
+    @router.post("/context/import")
     def import_file(
         request: Request,
         title: FormText = "",
@@ -165,7 +169,7 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
         with context.database.transaction() as session:
             return form_page(request, session, values, problem=problem)
 
-    @router.get("/notes/{note_id:uuid}")
+    @router.get("/context/{note_id:uuid}")
     def show_note(request: Request, note_id: UUID) -> Response:
         with context.database.transaction() as session:
             note = notes.get(session, note_id)
@@ -174,13 +178,13 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
                 request, session, "note.html", now=context.now(), note=note, goal=goal, names=_names(session)
             )
 
-    @router.get("/notes/{note_id:uuid}/edit")
+    @router.get("/context/{note_id:uuid}/edit")
     def edit_note(request: Request, note_id: UUID) -> Response:
         with context.database.transaction() as session:
             note = notes.get(session, note_id)
             return form_page(request, session, {"title": note.title, "body": note.body}, note=note)
 
-    @router.post("/notes/{note_id:uuid}/edit")
+    @router.post("/context/{note_id:uuid}/edit")
     def save_note(
         request: Request,
         note_id: UUID,
@@ -202,22 +206,23 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
                 note = notes.get(session, note_id)
                 changed = note.version != version
                 return form_page(request, session, values, note=note, problem=rejected("note", error), changed=changed)
-        return redirect(request, f"/notes/{note_id}", "Changes saved.")
+        return redirect(request, f"/context/{note_id}", "Changes saved.")
 
-    @router.post("/notes/{note_id:uuid}/delete")
+    @router.post("/context/{note_id:uuid}/delete")
     def delete_note(request: Request, note_id: UUID) -> Response:
         with context.database.transaction() as session:
+            kind = notes.get(session, note_id).kind
             notes.delete(session, note_id, now=context.now())
-        return redirect(request, "/notes", "Note deleted.")
+        return redirect(request, "/context", f"{kind.capitalize()} deleted.")
 
-    @router.get("/notes/{note_id:uuid}/history")
+    @router.get("/context/{note_id:uuid}/history")
     def show_history(
         request: Request, note_id: UUID, version: int | None = None, before: int | None = None
     ) -> Response:
         with context.database.transaction() as session:
             return history_page(request, session, note_id, version=version, before=before)
 
-    @router.post("/notes/{note_id:uuid}/restore")
+    @router.post("/context/{note_id:uuid}/restore")
     def restore_version(
         request: Request, note_id: UUID, restore: Annotated[int, Form()], version: Annotated[int, Form()]
     ) -> Response:
@@ -230,9 +235,9 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
         except NightshiftError as error:
             with context.database.transaction() as session:
                 return history_page(request, session, note_id, version=restore, problem=rejected("restore", error))
-        return redirect(request, f"/notes/{note_id}", f"Version {restore} restored as the newest version.")
+        return redirect(request, f"/context/{note_id}", f"Version {restore} restored as the newest version.")
 
-    @router.get("/notes/{note_id:uuid}/download")
+    @router.get("/context/{note_id:uuid}/download")
     def download_note(note_id: UUID) -> Response:
         with context.database.transaction() as session:
             note = notes.get(session, note_id)

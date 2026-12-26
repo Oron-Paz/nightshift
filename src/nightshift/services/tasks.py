@@ -10,7 +10,7 @@ from nightshift.clock import format_time
 from nightshift.errors import Conflict, Invalid, NotFound
 from nightshift.models import Agent, EventType, Task, TaskStatus
 from nightshift.quoting import UNTRUSTED_NOTICE, quote, quote_owner
-from nightshift.services import access, events, validation
+from nightshift.services import access, events, preferences, validation
 
 OPEN_TASKS_IN_ERRORS = 5
 TITLE_CHARS_IN_ERRORS = 80
@@ -180,7 +180,7 @@ def _check_held_limit(session: Session, agent: Agent, goal_id: UUID, *, now: dat
             Task.lease_expires_at > now,
         )
     )
-    if held and held >= limits.HELD_TASKS_PER_AGENT:
+    if held and held >= preferences.get(session).tasks_per_agent:
         raise Conflict(f"You already hold {held} tasks on this goal. Finish or release one before claiming another.")
 
 

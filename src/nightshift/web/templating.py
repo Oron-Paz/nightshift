@@ -1,3 +1,4 @@
+from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -9,7 +10,8 @@ from sqlalchemy.orm import Session
 
 from nightshift import limits
 from nightshift.clock import format_time
-from nightshift.services import agents, approvals
+from nightshift.models import GoalStatus
+from nightshift.services import agents, approvals, goals, preferences
 from nightshift.web import auth
 from nightshift.web.connecting import kind_named
 
@@ -56,9 +58,13 @@ def render(request: Request, template: str, *, status_code: int = 200, **values:
 def render_page(
     request: Request, session: Session, template: str, *, now: datetime, status_code: int = 200, **values: Any
 ) -> HTMLResponse:
+    waiting = Counter(approval.goal_id for approval in approvals.list_pending(session))
+    unfinished = [goal for goal in goals.list_all(session) if goal.status in (GoalStatus.ACTIVE, GoalStatus.PAUSED)]
     values |= {
         "now": now,
-        "waiting_count": len(approvals.list_pending(session)),
+        "waiting_count": waiting.total(),
+        "sidebar_goals": [(goal, waiting[goal.id]) for goal in unfinished],
+        "theme": preferences.get(session).theme,
         "brands": {agent.name: kind_named(agent.kind).brand for agent in agents.list_all(session)},
     }
     return render(request, template, status_code=status_code, **values)

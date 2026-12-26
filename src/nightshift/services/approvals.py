@@ -15,7 +15,7 @@ from nightshift.models import (
     DecisionStatus,
     EventType,
 )
-from nightshift.services import access, events, validation
+from nightshift.services import access, events, preferences, validation
 
 
 def propose_decision(
@@ -134,7 +134,7 @@ def _check_pending_limit(session: Session, agent: Agent, goal_id: UUID) -> None:
             Approval.status == ApprovalStatus.PENDING,
         )
     )
-    if pending and pending >= limits.PENDING_REQUESTS_PER_AGENT:
+    if pending and pending >= preferences.get(session).requests_per_agent:
         raise Conflict(
             f"You already have {pending} requests waiting for the owner. Work on something else until they're resolved."
         )
