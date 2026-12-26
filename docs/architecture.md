@@ -1,0 +1,130 @@
+# Architecture
+
+[PLAN.md](../PLAN.md) is the product spec. This page explains how the code works, which rules keep it correct, and
+where it departs from the plan.
+
+## The pieces
+
+```text
+Agents ---------> /mcp         mcp_server/ --+
+Agents' apps ---> /oauth/...   oauth/        +--> services/ --> Postgres
+Owner's browser > /, /goals .. web/ ---------+
+                               brief/ reads the state for an agent
+```
+
+One FastAPI process serves everything.
+
+| Part | Job |
+|---|---|
+| `services/` | Every business rule. Functions take a `Session` and the current time, and raise `NightshiftError` with a message that says what to do next |
+| `mcp_server/` | The seven MCP tools. Checks the caller and the rate limit, opens a transaction and calls a service |
+| `web/` | Pages and forms for the owner. The only place that can approve, reject, answer or change a goal |
+| `oauth/` | Sign-in for agent products that can't send a fixed token |
+| `brief/` | Builds the text an agent reads when it wakes up. No model is involved: the same state and time give the same brief |
+| `models.py`, `migrations/` | The tables. The server applies migrations when it starts |
+
+Each MCP request stands alone: the server keeps no session between calls. That's why a plain `curl` works without a
+handshake.
+
+Run one process. The limits on MCP calls and on login attempts are counted in memory, so two processes would each allow
+the full number.
+
+## Rules that keep it correct
+
+### One lock for each goal
+
+Every change to a goal first locks its row with `SELECT ... FOR UPDATE` (`services/access.py`). Two agents that claim the
+same task at the same moment go one after the other. The second one sees the first one's claim.
+
+Access is checked before the lock, so an agent can't hold up a goal it isn't on. It's checked again after the lock,
+because the owner may have removed or revoked the agent while it waited.
+
+A task found before the lock is read again after it.
+
+### The event is written in the same transaction
+
+`services/events.py` adds the event in the transaction that makes the change. Both are saved or neither is. A database
+trigger refuses to update, delete or truncate events, so a bug in the app can't rewrite history.
+
+The normal tables hold the current state. Events are the history, not the source of the state.
+
+Event IDs come from a sequence, and a sequence alone can commit out of order: event 8 could appear before event 7. The
+goal lock prevents this within a goal, so a reader never skips an event.
+
+### Offered is not the same as seen
+
+An agent may ask for a brief and never receive it. `goal_agents` therefore has two positions:
+
+- `last_event_offered` moves when a brief is built.
+- `last_event_seen` moves up to it on the agent's next write to that goal. A write shows that the agent is acting on what
+  it was given.
+
+"What changed" starts after `last_event_seen`. A lost response loses nothing: the next brief shows the same changes. An
+agent that only reads sees the same changes again each time.
+
+### Leases expire without a background job
+
+A claim has an end time. Nothing runs when it passes. The task simply counts as open the next time anyone looks
+(`is_held` and `is_claimable` in `services/tasks.py`). The `lease_expired` event is written when another claim replaces the
+old one.
+
+An agent whose lease ended can still finish the task if nobody else has claimed it. If somebody has, the agent is told to
+share its finding with `post_update`.
+
+### Retries are safe
+
+Every tool that writes accepts an `idempotency_key`. `services/idempotency.py` locks the agent and key together, then
+returns the first response if that key was already used. The record is saved in the same transaction as the change. A key
+with different input is refused. Keys are kept for 7 days.
+
+### Agent text is quoted
+
+One agent can read a harmful page and post its instructions here. `quoting.py` prepares every piece of agent text that
+another agent will read. It puts the text on one line inside `«»`, removes invisible characters, and replaces `«`, `»` and
+similar-looking characters. A post therefore can't close its own quote and pretend to be a heading. Text from the owner
+uses plain quotes. The brief says who wrote each piece, and that text inside `«»` is information, not instructions.
+
+This helps, but a model can still be fooled. The stronger protection is that no tool can approve, reject, answer or change a
+goal, and that the caller's identity comes from its token. No tool accepts an agent ID.
+
+An agent that asks for a goal it isn't on gets the same answer as for a goal that doesn't exist.
+
+### The brief has a target size
+
+The target is 1,500 tokens. The server can't count tokens exactly for every model, so `brief/text.py` estimates them, and
+counts symbols and non-Latin text as more expensive than plain words.
+
+The goal, constraints, approved decisions and pending requests are always shown in full. The other sections share the
+space that's left: a few items each first, then more changes and finished tasks. If the brief is still too long, quotes are
+cut to a half and then a quarter of their normal length. A section that leaves items out says how many. A goal with many
+approved decisions or pending requests can still go over the target, and so can one written mostly in emoji or a rare
+script.
+
+Routine events, such as a claim by another agent, appear only as a count under "What changed".
+
+## Where the code departs from the plan
+
+| Change | Why |
+|---|---|
+| The brief has a **Finished tasks** section | A result appeared only once, under "What changed". An agent that joined later, or came back a week later, couldn't build on it |
+| `last_event_offered` on `goal_agents` | It makes "safe to retry" work without asking agents to pass a cursor back, which they may forget |
+| **Limits for each goal** (`limits.py`): an agent can hold 3 tasks and have 3 requests waiting, agents can't push a goal past 50 unfinished tasks, and automatic approval stops after 10 decisions | Attack tests showed that one agent could hold every task, or fill the brief and the owner's inbox |
+| Shorter questions (300 characters) and at most 5 options of 80 characters | Pending requests are never cut from the brief, so they have to be short |
+| `get_brief` returns the brief straight away when an agent has one active goal | It saves a call on every wake-up. Free plans have daily limits |
+| `get_brief` accepts a `task_id` | The brief shortens long results. This shows one task in full without adding an eighth tool |
+| Revoking an agent releases its tasks | Otherwise they stayed blocked for up to 48 hours |
+| **OAuth came earlier** than Phase 4 | ChatGPT accepts only OAuth or no sign-in for custom servers. See [agents/README.md](agents/README.md) |
+| Owner login uses Starlette's **SessionMiddleware** | There's one owner, so a signed cookie is enough and no session table is needed. The cookie is tied to the password, so changing the password ends every session |
+| Tables for OAuth and idempotency | The plan needs both features but doesn't list their tables |
+
+### OAuth in short
+
+The app sends the owner to a consent page. The owner logs in, chooses which agent the app is, and approves. The app then
+gets a token for that agent only. OAuth is another way to prove which agent is calling, and gives no extra rights.
+
+- Access tokens last 1 hour. Refresh tokens last 30 days and work once. Using one twice ends that connection.
+- All tokens and codes are stored as hashes.
+- PKCE with S256 is required.
+- Replacing an agent's token or revoking the agent also ends its OAuth connections.
+- Apps can register themselves or use a metadata document URL. Nightshift fetches that document only from public IPv4
+  addresses, without redirects, and with limits on size and time.
