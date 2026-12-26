@@ -40,6 +40,11 @@ class ApprovalStatus(StrEnum):
     ANSWERED = "answered"
 
 
+class NoteKind(StrEnum):
+    GUIDE = "guide"
+    MEMORY = "memory"
+
+
 class ActorType(StrEnum):
     AGENT = "agent"
     OWNER = "owner"
@@ -65,6 +70,9 @@ class EventType(StrEnum):
     DECISION_REJECTED = "decision_rejected"
     QUESTION_ASKED = "question_asked"
     QUESTION_ANSWERED = "question_answered"
+    NOTE_CREATED = "note_created"
+    NOTE_EDITED = "note_edited"
+    NOTE_DELETED = "note_deleted"
 
 
 def one_of(column: str, values: type[StrEnum]) -> CheckConstraint:
@@ -183,6 +191,36 @@ class Event(Base):
     type: Mapped[str]
     payload: Mapped[dict[str, Any]]
     created_at: Mapped[datetime]
+
+
+class Note(Base):
+    __tablename__ = "notes"
+    __table_args__ = (
+        one_of("kind", NoteKind),
+        CheckConstraint("kind = 'guide' OR goal_id IS NOT NULL", name="memory_has_goal"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    goal_id: Mapped[UUID | None] = mapped_column(ForeignKey("goals.id"), index=True)
+    kind: Mapped[str]
+    title: Mapped[str]
+    body: Mapped[str]
+    version: Mapped[int]
+    updated_by: Mapped[UUID | None] = mapped_column(ForeignKey("agents.id"))
+    created_at: Mapped[datetime]
+    updated_at: Mapped[datetime]
+    deleted_at: Mapped[datetime | None]
+
+
+class NoteRevision(Base):
+    __tablename__ = "note_revisions"
+
+    note_id: Mapped[UUID] = mapped_column(ForeignKey("notes.id"), primary_key=True)
+    version: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str]
+    body: Mapped[str]
+    saved_by: Mapped[UUID | None] = mapped_column(ForeignKey("agents.id"))
+    saved_at: Mapped[datetime]
 
 
 class IdempotencyRecord(Base):

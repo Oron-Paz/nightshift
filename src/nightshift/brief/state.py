@@ -17,10 +17,11 @@ from nightshift.models import (
     Event,
     EventType,
     Goal,
+    Note,
     Task,
     TaskStatus,
 )
-from nightshift.services import approvals, tasks
+from nightshift.services import approvals, notes, tasks
 
 MAX_LISTED = 30
 ROUTINE = {
@@ -72,6 +73,7 @@ class State:
     changes: Changes
     tasks: Tasks
     requests: Requests
+    notes: list[Note]
 
     def name(self, agent_id: UUID | None) -> str:
         if agent_id is None:
@@ -92,6 +94,7 @@ def load(session: Session, agent: Agent, goal: Goal, last_event_seen: int, *, no
         changes=changes,
         tasks=goal_tasks,
         requests=_requests(session, goal.id),
+        notes=notes.list_for_goal(session, goal.id),
     )
 
 
@@ -131,8 +134,8 @@ def _tasks(session: Session, agent: Agent, goal_id: UUID, *, now: datetime) -> T
     )
     mine = [task for task in held if task.claimed_by == agent.id]
     claimable = _owner_first([task for task in live if tasks.is_claimable(task, now=now)])
-    notes = _latest_notes(session, goal_id, [*mine[:MAX_LISTED], *claimable[:MAX_LISTED]])
-    best = min(claimable, key=lambda task: _reluctance(task, notes.get(task.id), agent), default=None)
+    task_notes = _latest_notes(session, goal_id, [*mine[:MAX_LISTED], *claimable[:MAX_LISTED]])
+    best = min(claimable, key=lambda task: _reluctance(task, task_notes.get(task.id), agent), default=None)
     claimable.sort(key=lambda task: task is not best)
     counts = session.execute(
         select(Task.status, func.count(), func.max(Task.created_at))
@@ -149,7 +152,7 @@ def _tasks(session: Session, agent: Agent, goal_id: UUID, *, now: datetime) -> T
         mine=mine,
         others=[task for task in held if task.claimed_by != agent.id],
         claimable=claimable,
-        notes=notes,
+        notes=task_notes,
         finished=list(finished),
         finished_count=sum(count for status, count, _ in counts if status == TaskStatus.DONE),
         total=sum(count for _, count, _ in counts),

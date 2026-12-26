@@ -5,7 +5,7 @@ from nightshift import limits
 from nightshift.brief.state import ROUTINE, State
 from nightshift.brief.text import ago
 from nightshift.clock import format_time
-from nightshift.models import Approval, ApprovalStatus, Decision, Event, EventType, Task
+from nightshift.models import Approval, ApprovalStatus, Decision, Event, EventType, Note, NoteKind, Task
 from nightshift.quoting import one_line, quote, quote_owner
 
 FINDING_CHARS = 400
@@ -70,7 +70,8 @@ class Lines:
         match event.type:
             case EventType.UPDATE_POSTED:
                 about = f" about {self._event_title(event)}" if "task_id" in payload else ""
-                return f"{who} posted{about}: {quote(payload['text'], self._limit(FINDING_CHARS))}"
+                show = quote if event.actor_id else quote_owner
+                return f"{who} posted{about}: {show(payload['text'], self._limit(FINDING_CHARS))}"
             case EventType.TASK_DONE:
                 return f"{who} finished {self._event_title(event)}"
             case EventType.TASK_RELEASED if "holder" in payload:
@@ -89,12 +90,21 @@ class Lines:
                 return f"{who} rejected {quote(payload['summary'], self._limit(POINTER_CHARS))}"
             case EventType.QUESTION_ANSWERED:
                 return f"{who} answered {quote(payload['question'], self._limit(POINTER_CHARS))}"
+            case EventType.NOTE_CREATED | EventType.NOTE_EDITED | EventType.NOTE_DELETED:
+                verb = {EventType.NOTE_CREATED: "added", EventType.NOTE_EDITED: "changed"}.get(event.type, "deleted")
+                show = quote_owner if payload["kind"] == NoteKind.GUIDE else quote
+                return f"{who} {verb} the {payload['kind']} {show(payload['note_title'])}"
             case EventType.GOAL_UPDATED:
                 return f"{who} changed the goal's {', '.join(sorted(payload)).replace('_', ' ')}"
             case EventType.GOAL_STATUS_CHANGED:
                 return f"{who} changed the goal from {payload['from']} to {payload['to']}"
             case _:
                 return f"{who}: {event.type.replace('_', ' ')}"
+
+    def note(self, note: Note) -> str:
+        show = quote_owner if note.kind == NoteKind.GUIDE else quote
+        when = ago(note.updated_at, self.state.now)
+        return f"{note.kind.capitalize()} {show(note.title)} (note_id: {note.id}, updated {when})"
 
     def routine(self) -> str:
         counts = [

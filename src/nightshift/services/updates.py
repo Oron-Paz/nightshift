@@ -9,6 +9,12 @@ from nightshift.models import Agent, EventType, Task
 from nightshift.services import access, events, validation
 
 
+def post_as_owner(session: Session, goal_id: UUID, text: str, *, now: datetime) -> None:
+    access.lock_goal(session, goal_id)
+    payload = {"text": validation.text(text, "Message", limits.UPDATE_TEXT)}
+    events.record(session, goal_id, EventType.UPDATE_POSTED, payload, now=now)
+
+
 def post(
     session: Session, agent: Agent, goal_id: UUID, text: str, task_id: UUID | None = None, *, now: datetime
 ) -> None:

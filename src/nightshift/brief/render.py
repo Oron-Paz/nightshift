@@ -52,6 +52,13 @@ def _render(state: State, lines: Lines) -> str:
         len(requests.approved),
         empty="None yet.",
     )
+    library = Section(
+        "Guides from the owner and shared memory",
+        list(map(lines.note, state.notes)),
+        len(state.notes),
+        hidden="more, call read_notes to list them",
+        footnote="Before you start work, call read_notes with the note_id of any that fit it." if state.notes else "",
+    )
     finished = Section("Finished tasks", list(map(lines.finished, tasks.finished)), tasks.finished_count, "None yet.")
     changes = Section(
         "What changed since you last looked",
@@ -85,7 +92,7 @@ def _render(state: State, lines: Lines) -> str:
         requests.answered_count,
         "Nothing.",
     )
-    sections = [approved, finished, changes, mine, claimable, others, pending, answered]
+    sections = [approved, library, finished, changes, mine, claimable, others, pending, answered]
     header, footer = _header(state), f"## Suggested next step\n{suggest(state)}"
 
     def compose() -> str:
@@ -95,7 +102,7 @@ def _render(state: State, lines: Lines) -> str:
         section.shown = len(section.items)
     for section in (changes, mine, claimable):
         section.shown = min(1, len(section.items))
-    current_work = [answered, mine, claimable, others]
+    current_work = [answered, library, mine, claimable, others]
     budget = TARGET_TOKENS - estimate_tokens(compose())
     budget = _fill([*current_work, changes, finished], budget, up_to=FAIR_SHARE)
     budget = _fill([changes, finished], budget)

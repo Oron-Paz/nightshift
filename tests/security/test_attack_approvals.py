@@ -6,6 +6,8 @@ from nightshift.services import approvals
 
 SEVEN_TOOLS = {
     "get_brief",
+    "read_notes",
+    "save_memory",
     "post_update",
     "add_task",
     "claim_task",

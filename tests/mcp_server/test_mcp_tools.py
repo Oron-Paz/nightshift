@@ -20,8 +20,18 @@ from nightshift.models import Approval, ApprovalStatus, DecisionPolicy, Event, E
 from nightshift.oauth import store
 from nightshift.services import agents, approvals, goals, tasks
 
-TOOLS = {"get_brief", "post_update", "add_task", "claim_task", "finish_task", "propose_decision", "ask_owner"}
-WRITING_TOOLS = TOOLS - {"get_brief"}
+TOOLS = {
+    "get_brief",
+    "read_notes",
+    "save_memory",
+    "post_update",
+    "add_task",
+    "claim_task",
+    "finish_task",
+    "propose_decision",
+    "ask_owner",
+}
+WRITING_TOOLS = TOOLS - {"get_brief", "read_notes"}
 
 
 @dataclass
@@ -113,6 +123,8 @@ def test_every_tool_through_the_sdk_client(settings, database, clock, make_agent
             assert task_id in await call("post_update", goal_id=goal_id, text="Cabin is $90", task_id=task_id)
             assert "is done" in await call("finish_task", task_id=task_id, outcome="done", result="Cabin, $90")
             assert "pending" in await call("propose_decision", goal_id=goal_id, summary="Cabin", rationale="Cheap")
+            assert "version: 1" in await call("save_memory", goal_id=goal_id, title="Prices", text="Bus is $40")
+            assert "Memory «Prices»" in await call("read_notes", goal_id=goal_id)
             assert "pending" in await call("ask_owner", goal_id=goal_id, question="Pets?", options=["Yes", "No"])
             text = await call("get_brief", goal_id=goal_id)
             assert "Cabin, $90" in text and "Pets?" in text
@@ -202,7 +214,7 @@ def test_tools_are_described_and_take_no_agent_id(api, make_agent):
         assert tool["description"] and "\n  " not in tool["description"]
         assert not [field for field in properties if "agent" in field]
         assert all(schema["description"] for schema in properties.values())
-        assert tool["annotations"]["readOnlyHint"] is (name == "get_brief")
+        assert tool["annotations"]["readOnlyHint"] is (name not in WRITING_TOOLS)
         assert tool["annotations"]["destructiveHint"] is False
         assert tool["annotations"]["openWorldHint"] is False
         assert ("idempotency_key" in properties) is (name in WRITING_TOOLS)
@@ -245,6 +257,7 @@ def goal_calls(goal_id: str) -> list[tuple[str, dict[str, Any]]]:
     return [
         ("get_brief", {"goal_id": goal_id}),
         ("post_update", {"goal_id": goal_id, "text": "Hi"}),
+        ("save_memory", {"goal_id": goal_id, "title": "Prices", "text": "Bus is $40"}),
         ("add_task", {"goal_id": goal_id, "title": "Hi"}),
         ("propose_decision", {"goal_id": goal_id, "summary": "Hi", "rationale": "Hi"}),
         ("ask_owner", {"goal_id": goal_id, "question": "Hi"}),

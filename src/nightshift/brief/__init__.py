@@ -5,6 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from nightshift.brief.lines import FINDING_CHARS, SNIPPET_CHARS
+from nightshift.brief.note_view import build_note, list_notes
 from nightshift.brief.render import TARGET_TOKENS, render
 from nightshift.brief.state import load
 from nightshift.brief.task_view import build_task
@@ -12,7 +13,17 @@ from nightshift.models import Agent, Event
 from nightshift.quoting import UNTRUSTED_NOTICE, one_line
 from nightshift.services import access, goals
 
-__all__ = ["FINDING_CHARS", "SNIPPET_CHARS", "TARGET_TOKENS", "UNTRUSTED_NOTICE", "build", "build_task", "start"]
+__all__ = [
+    "FINDING_CHARS",
+    "SNIPPET_CHARS",
+    "TARGET_TOKENS",
+    "UNTRUSTED_NOTICE",
+    "build",
+    "build_note",
+    "build_task",
+    "list_notes",
+    "start",
+]
 
 
 def start(session: Session, agent: Agent, *, now: datetime) -> str:

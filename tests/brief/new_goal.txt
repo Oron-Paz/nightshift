@@ -12,6 +12,9 @@ Decisions: need the owner's approval
 ## Approved decisions
 None yet.
 
+## Guides from the owner and shared memory
+None.
+
 ## Finished tasks
 None yet.
 

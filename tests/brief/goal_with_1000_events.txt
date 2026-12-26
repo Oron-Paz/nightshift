@@ -12,6 +12,9 @@ Decisions: need the owner's approval
 ## Approved decisions
 None yet.
 
+## Guides from the owner and shared memory
+None.
+
 ## Finished tasks
 - «Price option 175» (task_id: 00000000-0000-0000-0000-000000000002), by Grok: «Option 175 costs $275 a night. Option 175 costs $275 a night. Option 175 costs $275 a night. Option 175 costs $275 a night. Option 175 costs $275 a night.»
 - «Price option 174» (task_id: 00000000-0000-0000-0000-000000000003), by Grok: «Option 174 costs $274 a night. Option 174 costs $274 a night. Option 174 costs $274 a night. Option 174 costs $274 a night. Option 174 costs $274 a night.»
@@ -28,8 +31,7 @@ None yet.
 - 10m ago, Grok gave up «Call hotel 15»: «Nobody answered.»
 - 12m ago, Grok gave up «Call hotel 14»: «Nobody answered.»
 - 14m ago, Grok gave up «Call hotel 13»: «Nobody answered.»
-- 16m ago, Grok gave up «Call hotel 12»: «Nobody answered.»
-(481 older not shown)
+(482 older not shown)
 Also: 195 tasks added, 315 tasks claimed.
 
 ## Tasks you hold

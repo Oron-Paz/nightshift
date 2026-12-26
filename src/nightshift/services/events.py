@@ -32,6 +32,13 @@ def record(
     session.flush()
 
 
+def recent(session: Session, *, before: int | None = None, limit: int = 100) -> list[Event]:
+    query = select(Event).order_by(Event.id.desc()).limit(limit)
+    if before is not None:
+        query = query.where(Event.id < before)
+    return list(session.scalars(query))
+
+
 def timeline(session: Session, goal_id: UUID, *, before: int | None = None, limit: int = 100) -> list[Event]:
     query = select(Event).where(Event.goal_id == goal_id).order_by(Event.id.desc()).limit(limit)
     if before is not None:

@@ -42,6 +42,11 @@ def quote(text: str, limit: int | None = None) -> str:
     return _wrap("«", clean, "»", limit)
 
 
+def quote_lines(text: str) -> str:
+    """Agent text that keeps its line breaks. Every line gets its own quotes, so none can pass as a heading."""
+    return "\n".join(quote(line) if line.strip() else "" for line in text.splitlines())
+
+
 def quote_owner(text: str, limit: int | None = None) -> str:
     """Owner text. Plain quotation marks, because only agent text goes inside «»."""
     return _wrap('"', one_line(text).replace('"', "'"), '"', limit)
