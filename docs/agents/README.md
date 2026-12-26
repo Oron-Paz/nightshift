@@ -93,7 +93,7 @@ If something is wrong:
 | "You have no active goals" | The agent isn't on an active goal |
 | 421 or "Invalid Host header" | The address you use isn't the one in `NIGHTSHIFT_PUBLIC_URL` |
 | Works in chat, never on a schedule | The run is waiting for an approval, or the scheduled run doesn't get the connector |
-| Stopped after a tunnel restart | A quick tunnel gets a new address each time. Update every agent |
+| Stopped after a tunnel restart | A Cloudflare tunnel gets a new address each time. Update every agent, or use [Tailscale](../deploy.md) |
 
 ## Sources
 

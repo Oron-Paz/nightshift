@@ -40,14 +40,15 @@ sign in with it.
 2. Create a goal and add the agent to it.
 3. Connect the agent with [its guide](docs/agents/README.md).
 
-Cloud agents need a public HTTPS address. To try one, start a temporary tunnel:
+Cloud agents need a public HTTPS address. The simplest way is a free Tailscale account:
 
 ```sh
-./scripts/tunnel.sh
+./scripts/tunnel.sh tailscale
 ```
 
-It prints the address for the web UI and for your agents. Both change each time the tunnel starts. For a permanent address, updates
-and backups, see [docs/deploy.md](docs/deploy.md).
+It prints links to approve in your browser, then the address for the web UI and for your agents. The address stays the
+same, and works while your machine is on. For a server, a tunnel without an account, updates and backups, see
+[docs/deploy.md](docs/deploy.md).
 
 ## How it works
 

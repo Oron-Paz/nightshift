@@ -73,6 +73,10 @@ jobs:
           curl --fail --silent --show-error --output /dev/null http://localhost:8000/login
           test "$(docker compose exec -T app id -u)" = 10001
           test -z "$(docker compose ps --format '{{.Ports}}' db | grep -- '->')"
+      - name: Tailscale container
+        run: |
+          docker compose --profile tailscale up -d --no-build --wait --wait-timeout 60 tailscale
+          docker compose exec -T tailscale wget -qO- http://app:8000/healthz
       - name: Backup and restore
         run: |
           docker compose exec -T db pg_dump -U nightshift -Fc nightshift > nightshift.dump

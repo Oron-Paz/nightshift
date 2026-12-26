@@ -14,7 +14,28 @@ Open http://localhost:8000 and log in. The app listens only on this machine, and
 
 If port 8000 is taken, run `./scripts/init.sh http://localhost:9000` and add `NIGHTSHIFT_PORT=9000` to `.env`.
 
-## With a tunnel, so cloud agents can reach your machine
+## With Tailscale, so cloud agents can reach your machine
+
+```sh
+./scripts/tunnel.sh tailscale
+```
+
+This runs [Tailscale](https://tailscale.com/kb/1223/funnel) in a container next to Nightshift and gives it a public
+address such as `https://nightshift.your-network.ts.net`. Nothing is installed on the machine itself, and visitors and
+agents don't need Tailscale.
+
+The first time, it prints two links: one to sign in or create a free account, and one to allow Funnel, the feature that
+makes the address public. Approve each one in your browser. The script then updates `.env` and prints the addresses.
+
+- The address stays the same after restarts, reboots and updates. The `tailscale` volume holds its identity, so keep it.
+- Nightshift is reachable only while the machine is on, awake and running Docker.
+- Tailscale signs the container out after 180 days by default. To prevent that, open
+  [Machines](https://login.tailscale.com/admin/machines), find `nightshift`, and choose **Disable key expiry**.
+- The address is public, so keep the generated owner password.
+
+`./scripts/tunnel.sh stop` turns it off. Running the script again brings back the same address.
+
+## With a temporary tunnel and no account
 
 ```sh
 ./scripts/tunnel.sh
@@ -23,7 +44,8 @@ If port 8000 is taken, run `./scripts/init.sh http://localhost:9000` and add `NI
 This starts a free Cloudflare quick tunnel, puts its random address in `.env`, restarts the app to match, and prints
 the web UI address and the MCP URL. Use that web address while the tunnel is up.
 
-The address changes whenever the tunnel container restarts, including after a reboot. Run the script again, then give
+Cloudflare can close the tunnel at any time, and the address changes whenever its container restarts, including after a
+reboot. Run the script again, then give
 every agent the new URL. The address is public, so keep the generated owner password.
 
 ```sh
@@ -93,7 +115,7 @@ This logs out every browser. Agents stay connected.
 | `NIGHTSHIFT_OWNER_PASSWORD` | Web login, at least 12 characters |
 | `NIGHTSHIFT_SECRET_KEY` | Signs login cookies and encrypts wake-up keys, at least 32 characters. If you change it, add the wake-up keys again |
 | `NIGHTSHIFT_DB_PASSWORD` | Set in Postgres on first start only. Changing it later locks the app out |
-| `COMPOSE_PROFILES` | `https` to run Caddy, otherwise empty |
+| `COMPOSE_PROFILES` | `https` to run Caddy, `tailscale` to run Tailscale, otherwise empty. The scripts set it |
 | `NIGHTSHIFT_PORT` | Optional local port, default 8000 |
 | `NIGHTSHIFT_RATE_LIMIT_PER_MINUTE` | Optional, default 60 |
 | `NIGHTSHIFT_SUBNET_PREFIX` | Optional, default `10.83.83`. Change it if Docker reports an overlapping network |
@@ -101,8 +123,8 @@ This logs out every browser. Agents stay connected.
 ## Why it's built this way
 
 - Rate limits live in memory, so the app runs as one process. Don't scale it to several containers.
-- The app believes forwarded client addresses only from the fixed addresses of the Caddy and tunnel containers. Anything
-  else that sends `X-Forwarded-For` is ignored.
+- The app believes forwarded client addresses only from the fixed addresses of the Caddy, Tailscale and tunnel
+  containers. Anything else that sends `X-Forwarded-For` is ignored.
 - The app container runs as an unprivileged user with a read-only filesystem and no Linux capabilities.
-- The tunnel doesn't restart by itself, because it would come back with an address that no longer matches `.env`.
+- The Cloudflare tunnel doesn't restart by itself, because it would come back with an address that no longer matches `.env`.
 - Postgres stays on one major version. Moving to a new one needs a backup and a restore into a new volume.

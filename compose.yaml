@@ -35,7 +35,7 @@ services:
       NIGHTSHIFT_OWNER_PASSWORD: ${NIGHTSHIFT_OWNER_PASSWORD:?is not set. Run ./scripts/init.sh to create .env}
       NIGHTSHIFT_SECRET_KEY: ${NIGHTSHIFT_SECRET_KEY:?is not set. Run ./scripts/init.sh to create .env}
       NIGHTSHIFT_RATE_LIMIT_PER_MINUTE: ${NIGHTSHIFT_RATE_LIMIT_PER_MINUTE:-60}
-      NIGHTSHIFT_TRUSTED_PROXIES: ${NIGHTSHIFT_SUBNET_PREFIX:-10.83.83}.3,${NIGHTSHIFT_SUBNET_PREFIX:-10.83.83}.4
+      NIGHTSHIFT_TRUSTED_PROXIES: ${NIGHTSHIFT_SUBNET_PREFIX:-10.83.83}.3,${NIGHTSHIFT_SUBNET_PREFIX:-10.83.83}.4,${NIGHTSHIFT_SUBNET_PREFIX:-10.83.83}.5
     ports:
       - 127.0.0.1:${NIGHTSHIFT_PORT:-8000}:8000
     networks:
@@ -99,6 +99,29 @@ services:
     restart: "no"
     logging: *logging
 
+  tailscale:
+    profiles: [tailscale]
+    image: tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
+    command: tailscaled --tun=userspace-networking --statedir=/var/lib/tailscale
+    volumes:
+      - tailscale:/var/lib/tailscale
+    networks:
+      edge:
+        ipv4_address: ${NIGHTSHIFT_SUBNET_PREFIX:-10.83.83}.5
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "tailscale", "version", "--daemon"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      start_interval: 1s
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    logging: *logging
+
 networks:
   backend:
     internal: true
@@ -110,3 +133,4 @@ networks:
 volumes:
   db:
   caddy:
+  tailscale:
