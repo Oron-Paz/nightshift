@@ -732,6 +732,10 @@ fieldset > .blank {
   .choices {
     grid-template-columns: 1fr 1fr;
   }
+
+  .choices.themes {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }
 
 @media (min-width: 64rem) {

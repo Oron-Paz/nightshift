@@ -108,6 +108,19 @@ async function copy(button) {
   }
 }
 
+async function useTheme(choice) {
+  if (choice.value === "system") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = choice.value;
+  if (!choice.form.reportValidity()) return;
+  const saved = await fetch(choice.form.action, { method: "POST", body: new FormData(choice.form) }).catch(() => null);
+  if (saved?.ok) document.getElementById("announcer").textContent = "Settings saved.";
+  else choice.form.requestSubmit();
+}
+
+document.addEventListener("change", (event) => {
+  if (event.target.matches("[name=theme]")) useTheme(event.target);
+});
+
 document.addEventListener("htmx:oobBeforeSwap", (event) => {
   const { target, fragment } = event.detail;
   if (target.id === "messages") {

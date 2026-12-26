@@ -14,10 +14,14 @@
   <form class="stack" method="post" action="/settings">
     {{ parts.csrf() }}
     {{ parts.problem("settings") }}
-    <div>
-      <label for="theme">Appearance</label>
-      <select id="theme" name="theme">{% for value, label in (("system", "Match my device"), ("light", "Light"), ("dark", "Dark")) %}<option value="{{ value }}" {% if values["theme"] == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-    </div>
+    <fieldset>
+      <legend>Light or dark mode</legend>
+      <div class="choices themes">
+        {% for value, label in (("light", "Light"), ("dark", "Dark"), ("system", "Match my device")) %}
+        <label class="choice"><input type="radio" name="theme" value="{{ value }}" {% if values["theme"] == value %}checked{% endif %}><span>{{ label }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
     <div>
       <label for="decision_policy">When an agent proposes a decision on a new goal</label>
       <p class="hint" id="policy-hint">You can change this for each goal. Existing goals keep their choice.</p>
