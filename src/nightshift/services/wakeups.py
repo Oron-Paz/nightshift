@@ -1,16 +1,16 @@
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from pydantic import SecretStr
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from nightshift import limits, outbound, vault
 from nightshift.errors import Conflict, Invalid, NotFound
-from nightshift.models import Agent, Goal, GoalAgent, GoalStatus, Wakeup
-from nightshift.services import agents
+from nightshift.models import ActorType, Agent, Event, EventType, Goal, GoalAgent, GoalStatus, Wakeup
+from nightshift.services import agents, preferences
 
 CLAUDE = "Claude Duet"
 GROK = "Grok Bot"
@@ -39,7 +39,16 @@ def save(session: Session, agent_id: UUID, url: str, key: str, *, secret: Secret
         raise Invalid(WRONG_CLAUDE_ADDRESS)
     sealed = vault.seal(secret, _checked_key(key))
     return session.merge(
-        Wakeup(agent_id=agent.id, url=url, sealed_key=sealed, created_at=now, last_rung_at=None, last_problem=None)
+        Wakeup(
+            agent_id=agent.id,
+            url=url,
+            sealed_key=sealed,
+            created_at=now,
+            last_rung_at=None,
+            last_problem=None,
+            agent_wakes=0,
+            agent_wakes_since=None,
+        )
     )
 
 
@@ -52,8 +61,8 @@ def by_agent(session: Session) -> dict[UUID, Wakeup]:
     return {wakeup.agent_id: wakeup for wakeup in session.scalars(select(Wakeup))}
 
 
-def start_for_goal(session: Session, goal_id: UUID, *, now: datetime) -> list[Ring]:
-    found = session.execute(
+def start_for_goal(session: Session, goal_id: UUID, *, by: Agent | None = None, now: datetime) -> list[Ring]:
+    query = (
         select(Wakeup, Agent)
         .join(Agent, Agent.id == Wakeup.agent_id)
         .join(GoalAgent, GoalAgent.agent_id == Agent.id)
@@ -63,7 +72,30 @@ def start_for_goal(session: Session, goal_id: UUID, *, now: datetime) -> list[Ri
         .with_for_update(of=Wakeup)
         .execution_options(populate_existing=True)
     )
-    return [_start(wakeup, agent, now=now) for wakeup, agent in found if not _just_rang(wakeup, now)]
+    if by and is_looping(session, goal_id, now=now):
+        return []
+    if by:
+        query = query.where(Agent.id != by.id)
+    rings: list[Ring] = []
+    for wakeup, agent in session.execute(query):
+        if not _just_rang(wakeup, now) and (by is None or _spend_agent_wake(session, wakeup, now)):
+            rings.append(_start(wakeup, agent, now=now))
+    return rings
+
+
+def is_looping(session: Session, goal_id: UUID, *, now: datetime) -> bool:
+    """Whether agents keep talking on a goal while nobody finishes a task and the owner says nothing."""
+    progress = select(func.coalesce(func.max(Event.id), 0)).where(
+        Event.goal_id == goal_id, or_(Event.type == EventType.TASK_DONE, Event.actor_type == ActorType.OWNER)
+    )
+    talk = select(func.count()).where(
+        Event.goal_id == goal_id,
+        Event.id > progress.scalar_subquery(),
+        Event.actor_type == ActorType.AGENT,
+        Event.type.in_((EventType.UPDATE_POSTED, EventType.TASK_RELEASED)),
+        Event.created_at > now - limits.LOOP_WINDOW,
+    )
+    return (session.scalar(talk) or 0) >= limits.LOOP_MESSAGES
 
 
 def start_for_agent(session: Session, agent_id: UUID, *, now: datetime) -> Ring:
@@ -82,6 +114,15 @@ def finish(session: Session, ring: Ring, problem: str | None) -> None:
 def _start(wakeup: Wakeup, agent: Agent, *, now: datetime) -> Ring:
     wakeup.last_rung_at = now
     return Ring(agent.id, agent.name, wakeup.url, wakeup.sealed_key)
+
+
+def _spend_agent_wake(session: Session, wakeup: Wakeup, now: datetime) -> bool:
+    if wakeup.agent_wakes_since is None or now - wakeup.agent_wakes_since >= timedelta(days=1):
+        wakeup.agent_wakes, wakeup.agent_wakes_since = 0, now
+    if wakeup.agent_wakes >= preferences.get(session).agent_wakes_per_day:
+        return False
+    wakeup.agent_wakes += 1
+    return True
 
 
 def _just_rang(wakeup: Wakeup, now: datetime) -> bool:

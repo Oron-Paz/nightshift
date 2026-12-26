@@ -43,6 +43,7 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
         decision_policy: Annotated[DecisionPolicy, Form()],
         requests_per_agent: Annotated[int, Form()],
         tasks_per_agent: Annotated[int, Form()],
+        agent_wakes_per_day: Annotated[int, Form()],
         agents_write_guides: Annotated[bool, Form()] = False,
     ) -> Response:
         typed = {
@@ -52,6 +53,7 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
             "requests_per_agent": requests_per_agent,
             "tasks_per_agent": tasks_per_agent,
             "agents_write_guides": agents_write_guides,
+            "agent_wakes_per_day": agent_wakes_per_day,
         }
         try:
             with context.database.transaction() as session:

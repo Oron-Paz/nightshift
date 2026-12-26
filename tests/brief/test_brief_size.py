@@ -156,3 +156,8 @@ def test_ten_thousand_events_build_quickly(office):
         timings.append(time.perf_counter() - start)
     assert estimate_tokens(text) <= TARGET_TOKENS
     assert min(timings) < 0.2
+
+
+def test_random_ids_never_change_the_estimate():
+    ids = ("abcdefab-abcd-abcd-abcd-abcdefabcdef", "01234567-0123-4123-8123-0123456789ab")
+    assert len({estimate_tokens(f"task_id: {found}") for found in ids}) == 1

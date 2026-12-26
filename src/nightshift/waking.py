@@ -1,3 +1,5 @@
+from threading import Thread
+
 import anyio
 import httpx2
 from fastapi import BackgroundTasks
@@ -9,7 +11,7 @@ from nightshift.services import wakeups
 from nightshift.services.wakeups import Ring
 
 TIMEOUT_SECONDS = 15
-MESSAGE = "The owner posted or answered something in Nightshift. Call get_brief to see it."
+MESSAGE = "Something is new on one of your goals in Nightshift. Call get_brief to see it."
 UNREACHABLE = "The address couldn't be reached."
 PROBLEMS = {
     400: "The request was refused. Check that the routine isn't paused.",
@@ -23,6 +25,11 @@ PROBLEMS = {
 def ring_later(context: AppContext, background: BackgroundTasks, rings: list[Ring]) -> None:
     for ring in rings:
         background.add_task(_ring, context, ring)
+
+
+def ring_in_thread(context: AppContext, rings: list[Ring]) -> None:
+    for ring in rings:
+        Thread(target=_ring, args=(context, ring), daemon=True).start()
 
 
 def announce(rings: list[Ring], otherwise: str = "") -> str:

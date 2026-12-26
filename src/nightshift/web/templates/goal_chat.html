@@ -21,6 +21,7 @@
         {% if before %}<p class="pager"><a class="button" href="{{ here }}">Back to the newest</a></p>{% endif %}
       </div>
     </div>
+    {% include "live/chat_loop.html" %}
     <form class="composer" method="post" action="{{ here }}">
       {{ parts.csrf() }}
       {{ parts.problem("message") }}

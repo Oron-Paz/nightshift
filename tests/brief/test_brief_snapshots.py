@@ -1,14 +1,12 @@
 import os
-import re
 from pathlib import Path
 
 import pytest
 
 from nightshift.brief import TARGET_TOKENS
-from nightshift.brief.text import estimate_tokens
+from nightshift.brief.text import IDENTIFIER, estimate_tokens
 
 UPDATE = "NIGHTSHIFT_UPDATE_SNAPSHOTS"
-IDENTIFIER = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 
 @pytest.fixture

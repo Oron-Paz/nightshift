@@ -479,6 +479,10 @@ form.stack > * + * {
   cursor: pointer;
 }
 
+.choice .hint {
+  display: block;
+}
+
 .choice:hover {
   background: var(--subtle);
 }

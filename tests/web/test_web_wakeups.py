@@ -9,7 +9,7 @@ from pydantic import SecretStr
 from nightshift import outbound, vault
 from nightshift.errors import Conflict, Invalid
 from nightshift.models import GoalStatus, Wakeup
-from nightshift.services import agents, approvals, goals, updates, wakeups
+from nightshift.services import agents, approvals, goals, tasks, updates, wakeups
 
 FIRE_URL = "https://api.anthropic.com/v1/claude_code/routines/trig_01ABC/fire"
 KEY = "sk-ant-oat01-secret"
@@ -96,10 +96,75 @@ def test_answers_and_decisions_wake_it(owner, bells, database, clock, claude, go
     assert len(bells[0]) == 2
 
 
-def test_agents_never_wake_each_other(owner, bells, database, clock, claude, goal):
+@pytest.fixture
+def grok(database, clock):
     with database.transaction() as session:
-        updates.post(session, claude, goal.id, "Found a cabin.", now=clock())
-    assert bells[0] == []
+        grok = agents.create(session, "Grok", "Grok Bot", now=clock())[0]
+        wakeups.save(
+            session, grok.id, "https://hooks.example/grok", "grok-key", secret=SecretStr("s" * 32), now=clock()
+        )
+    return grok
+
+
+def names(database, goal, by, now):
+    with database.transaction() as session:
+        return [ring.agent_name for ring in wakeups.start_for_goal(session, goal.id, by=by, now=now)]
+
+
+def test_agents_wake_the_others_but_never_themselves(owner, bells, database, clock, claude, grok, goal):
+    with database.transaction() as session:
+        goals.add_agent(session, goal.id, grok.id, now=clock())
+    assert names(database, goal, grok, clock()) == ["Claude"]
+    assert names(database, goal, claude, clock()) == ["Grok"]
+
+
+def test_the_daily_limit_is_a_safety_net(owner, bells, database, clock, claude, grok, goal):
+    with database.transaction() as session:
+        goals.add_agent(session, goal.id, grok.id, now=clock())
+    woken = [names(database, goal, by, clock.advance(minutes=1)) for _ in range(60) for by in (claude, grok)]
+    assert sum(found == ["Claude"] for found in woken) == 50
+    assert sum(found == ["Grok"] for found in woken) == 50
+    assert sorted(names(database, goal, None, clock.advance(minutes=1))) == ["Claude", "Grok"]
+    assert names(database, goal, grok, clock.advance(days=1)) == ["Claude"]
+
+
+def talk(database, goal, agent, now):
+    with database.transaction() as session:
+        updates.post(session, agent, goal.id, "And another thing.", now=now)
+    return names(database, goal, agent, now)
+
+
+def test_agents_talk_freely_until_they_go_in_circles(owner, bells, database, clock, claude, grok, goal):
+    with database.transaction() as session:
+        goals.add_agent(session, goal.id, grok.id, now=clock())
+        task = tasks.add(session, goal.id, "Find lodging", now=clock())
+        tasks.claim(session, claude, task.id, now=clock())
+
+    def chat(times):
+        return [bool(talk(database, goal, (claude, grok)[n % 2], clock.advance(minutes=2))) for n in range(times)]
+
+    assert chat(12) == [True] * 9 + [False] * 3
+    assert "stopped waking each other" in owner.get(f"/goals/{goal.id}/chat/live").text
+    with database.transaction() as session:
+        tasks.finish(session, claude, task.id, "done", "Cabin, $120.", now=clock())
+    assert "stopped waking each other" not in owner.get(f"/goals/{goal.id}/chat").text
+    assert chat(10) == [True] * 9 + [False]
+    owner.post(f"/goals/{goal.id}/chat", {"text": "Pick one."})
+    assert chat(1) == [True]
+
+
+def test_a_slow_conversation_is_not_a_loop(owner, bells, database, clock, claude, grok, goal):
+    assert all(talk(database, goal, claude, clock.advance(hours=1)) == [] for _ in range(20))
+    with database.transaction() as session:
+        assert not wakeups.is_looping(session, goal.id, now=clock())
+
+
+def test_waking_by_agents_can_be_turned_off(owner, bells, database, clock, claude, grok, goal):
+    owner.get("/settings")
+    form = {"theme": "system", "check_in_hours": 4, "decision_policy": "owner"}
+    owner.post("/settings", form | {"requests_per_agent": 3, "tasks_per_agent": 3, "agent_wakes_per_day": 0})
+    assert names(database, goal, grok, clock()) == []
+    assert names(database, goal, None, clock()) == ["Claude"]
 
 
 def test_paused_goals_and_other_goals_stay_quiet(owner, bells, database, clock, goal, make_goal, make_agent):

@@ -3,11 +3,11 @@ from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Form, Request, Response
 
+from nightshift import waking
 from nightshift.context import AppContext
 from nightshift.errors import NightshiftError
 from nightshift.models import Approval
 from nightshift.services import approvals, wakeups
-from nightshift.web import waking
 from nightshift.web.forms import FormText, Rejected, redirect, rejected
 from nightshift.web.goal_pages import goal_page
 from nightshift.web.home_pages import home_page

@@ -3,11 +3,12 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Request, Response
 from sqlalchemy.orm import Session
 
+from nightshift import waking
 from nightshift.context import AppContext
 from nightshift.errors import NightshiftError, NotFound
 from nightshift.models import Agent
 from nightshift.services import agents, goals, preferences, wakeups
-from nightshift.web import connecting, waking
+from nightshift.web import connecting
 from nightshift.web.forms import FormText, Rejected, redirect, rejected
 from nightshift.web.templating import render_page
 
@@ -67,6 +68,7 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
             kind=kind,
             wakeup=wakeups.by_agent(session).get(agent.id),
             instruction=connecting.WAKE_INSTRUCTION,
+            daily=preferences.get(session).agent_wakes_per_day,
             rejected=problem,
         )
 

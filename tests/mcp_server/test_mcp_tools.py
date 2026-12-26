@@ -12,13 +12,14 @@ import pytest
 from fastapi.testclient import TestClient
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
+from pydantic import SecretStr
 from sqlalchemy import select
 
-from nightshift import brief, limits
+from nightshift import brief, limits, waking
 from nightshift.app import create_app
 from nightshift.models import Approval, ApprovalStatus, DecisionPolicy, Event, EventType, GoalStatus, Task
 from nightshift.oauth import store
-from nightshift.services import agents, approvals, goals, tasks
+from nightshift.services import agents, approvals, goals, tasks, wakeups
 
 TOOLS = {
     "get_brief",
@@ -418,3 +419,25 @@ def test_unexpected_errors_do_not_leak_internals(api, make_agent, monkeypatch):
 
     monkeypatch.setattr(brief, "start", explode)
     assert api.error(token, "get_brief") == "Error executing tool get_brief"
+
+
+def test_finishing_and_posting_wake_the_others_once(api, database, clock, monkeypatch, make_agent, make_goal, add_task):
+    rung = []
+    monkeypatch.setattr(waking, "_ring", lambda context, ring: rung.append(ring.agent_name))
+    muse, token = make_agent("Muse")
+    with database.transaction() as session:
+        grok = agents.create(session, "Grok", "Grok Bot", now=clock())[0]
+        wakeups.save(session, grok.id, "https://hooks.example/x", "key", secret=SecretStr("s" * 32), now=clock())
+    goal = make_goal(muse, grok)
+    task = add_task(goal)
+    api.ok(token, "claim_task", task_id=str(task.id))
+    assert rung == []
+    for _ in range(2):
+        api.ok(token, "finish_task", task_id=str(task.id), outcome="done", result="Found.", idempotency_key="one")
+        clock.advance(minutes=1)
+    assert rung == ["Grok"]
+    api.ok(token, "post_update", goal_id=str(goal.id), text="Cabins cost $120.")
+    assert rung == ["Grok", "Grok"]
+    clock.advance(minutes=1)
+    api.error(token, "post_update", goal_id=str(goal.id), text="")
+    assert rung == ["Grok", "Grok"]

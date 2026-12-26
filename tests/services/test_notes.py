@@ -21,6 +21,7 @@ def allow_guides(session):
         requests_per_agent=3,
         tasks_per_agent=3,
         agents_write_guides=True,
+        agent_wakes_per_day=10,
     )
 
 

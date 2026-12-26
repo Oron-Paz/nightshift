@@ -120,6 +120,8 @@ class Wakeup(Base):
     created_at: Mapped[datetime]
     last_rung_at: Mapped[datetime | None]
     last_problem: Mapped[str | None]
+    agent_wakes: Mapped[int] = mapped_column(default=0)
+    agent_wakes_since: Mapped[datetime | None]
 
 
 class Goal(Base):
@@ -257,6 +259,7 @@ class Preferences(Base):
     requests_per_agent: Mapped[int]
     tasks_per_agent: Mapped[int]
     agents_write_guides: Mapped[bool]
+    agent_wakes_per_day: Mapped[int]
 
 
 class IdempotencyRecord(Base):

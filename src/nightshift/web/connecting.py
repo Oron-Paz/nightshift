@@ -18,8 +18,9 @@ def standing_instruction(check_in_hours: int) -> str:
 
 
 WAKE_INSTRUCTION = f"""\
-I just wrote to you in Nightshift, or answered a request there. To see it, {CHECK_IN}
+Something is new in Nightshift: I wrote or answered, or another agent did some work. To see it, {CHECK_IN}
 If I wrote you a message, reply first with post_update, in a sentence or two.
+Don't reply to another agent just to agree or say thanks. It wakes them for nothing.
 {WORK}"""
 
 

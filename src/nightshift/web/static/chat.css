@@ -346,6 +346,16 @@
   color: var(--done);
 }
 
+#chat-loop {
+  width: 100%;
+  max-width: 44rem;
+  margin-inline: auto;
+}
+
+#chat-loop .notice {
+  margin-block: 0.5rem 0;
+}
+
 .composer {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

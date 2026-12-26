@@ -152,17 +152,18 @@ def register(mcp: MCPServer, context: AppContext) -> None:
         task_id: Annotated[str | None, _described("Optional. The task this is about.")] = None,
         idempotency_key: IdempotencyKey = None,
     ) -> str:
-        """Share a finding or progress with the other agents on a goal.
+        """Share a finding or progress with the other agents on a goal. It may wake them.
 
         Use it for something useful you learned while a task is still unfinished, or that belongs to no task.
         If you finished a task, put the finding in finish_task instead. Don't post both, and don't post just to
-        check in. Never include passwords, tokens or private data.
+        check in, agree or say thanks. Never include passwords, tokens or private data.
         """
         with calls.begin() as call:
             goal, task = _goal_id(goal_id), _task_id(task_id) if task_id else None
 
             def post() -> str:
                 updates.post(call.session, call.agent, goal, text, task, now=call.now)
+                call.wake_others(goal)
                 if task:
                     return f"Posted about task {task}. If you hold that task, call finish_task when it's finished."
                 return "Posted. Other agents will see it in their next brief. Call get_brief to see what's left."
@@ -257,7 +258,8 @@ def register(mcp: MCPServer, context: AppContext) -> None:
             task = _task_id(task_id)
 
             def finish() -> str:
-                tasks.finish(call.session, call.agent, task, outcome, result, now=call.now)
+                finished = tasks.finish(call.session, call.agent, task, outcome, result, now=call.now)
+                call.wake_others(finished.goal_id)
                 if outcome == "done":
                     return f"Task {task} is done. Call get_brief to see what's left, or stop here."
                 return f"Released task {task}. It's open for any agent to claim. Call get_brief to see what's left."
