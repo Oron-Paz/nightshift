@@ -1,7 +1,7 @@
 import re
 from pathlib import Path
 
-from nightshift.services import agents, goals
+from nightshift.services import agents, goals, updates
 from nightshift.web.connecting import standing_instruction
 
 SETUP_GUIDE = Path(__file__).parents[2] / "docs/agents/README.md"
@@ -74,3 +74,22 @@ def test_agents_say_how_many_goals_they_are_on(owner, database, clock, make_agen
     with database.transaction() as session:
         goals.create(session, title="Plan a trip", definition_of_done="A plan.", agent_ids=[agent.id], now=clock())
     assert "On 1 active goal<" in owner.get("/agents").text
+
+
+def test_a_revoked_agents_name_can_be_used_again(owner, database, clock, make_agent, make_goal):
+    first, _ = make_agent("Muse")
+    goal = make_goal(first)
+    with database.transaction() as session:
+        updates.post(session, first, goal.id, "Cabins cost $120.", now=clock())
+    for _ in range(2):
+        with database.transaction() as session:
+            newest = next(agent for agent in agents.list_all(session) if agent.name == "Muse")
+        owner.post(f"/agents/{newest.id}/revoke")
+        assert "Connect <bdi>Muse</bdi>" in owner.post("/agents", {"name": "Muse", "kind": "Muse"}).text
+    with database.transaction() as session:
+        assert {agent.name: bool(agent.revoked_at) for agent in agents.list_all(session)} == {
+            "Muse": False,
+            "Muse (revoked)": True,
+            "Muse (revoked 2)": True,
+        }
+    assert '<bdi class="actor">Muse (revoked)</bdi>' in owner.get(f"/goals/{goal.id}/chat").text

@@ -34,10 +34,25 @@ def create(session: Session, name: str, kind: str, *, now: datetime) -> tuple[Ag
     )
     try:
         with session.begin_nested():
+            _free_revoked_name(session, name)
             session.add(agent)
     except IntegrityError as error:
         raise Conflict(f"An agent named {name} already exists. Pick another name.") from error
     return agent, token
+
+
+def _free_revoked_name(session: Session, name: str) -> None:
+    holder = session.scalar(select(Agent).where(Agent.name == name, Agent.revoked_at.is_not(None)))
+    if holder is None:
+        return
+    taken = set(session.scalars(select(Agent.name)))
+    former = f"{name} (revoked)"
+    number = 2
+    while former in taken:
+        former = f"{name} (revoked {number})"
+        number += 1
+    holder.name = former
+    session.flush()
 
 
 def get(session: Session, agent_id: UUID) -> Agent:
