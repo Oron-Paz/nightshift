@@ -1,10 +1,11 @@
 <ul id="room-links" {% if oob %}hx-swap-oob="true"{% endif %}>
   <li><a href="/rooms" {% if not goal %}aria-current="page"{% endif %}><span class="room-title">All rooms</span></a></li>
   {% for room in rooms %}
-  <li><a href="/goals/{{ room.goal.id }}/room" {% if goal and goal.id == room.goal.id %}aria-current="page"{% endif %}>
+  <li><a href="/goals/{{ room.goal.id }}/room" {% if goal and goal.id == room.goal.id %}aria-current="page"{% endif %} {% if room.goal.status != "active" %}class="is-resting"{% endif %}>
     <span class="room-title" dir="auto">{{ room.goal.title }}</span>
     {% if room.waiting %}<b class="count">{{ room.waiting }}<span class="visually-hidden"> waiting for you</span></b>{% endif %}
-    <span class="meta">{% if room.goal.status != "active" %}{{ room.goal.status | capitalize }}, {% endif %}{{ room.last_active | relative_to(now) }}</span>
+    <span class="room-last"><bdi>{{ room.last.actor }}</bdi>{% if room.last.by_agent %}<span class="visually-hidden"> (agent)</span>{% endif %}{% if room.last.is_plain %}: <span dir="auto">{{ room.last.body[:120] }}</span>{% else %} {{ room.last.before }}{% if room.last.subject %} <q dir="auto">{{ room.last.subject[:120] }}</q>{% endif %}{% endif %}</span>
+    <span class="meta">{% if room.goal.status != "active" %}{{ room.goal.status | capitalize }}, {% endif %}{{ room.last.at | relative_to(now) }}</span>
   </a></li>
   {% endfor %}
 </ul>

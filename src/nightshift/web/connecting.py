@@ -21,6 +21,7 @@ class Kind:
     name: str
     steps: tuple[str, ...]
     needs_token: bool = True
+    brand: str | None = None
 
 
 OTHER = Kind("Other", ("Add a remote MCP server with the address below.", HEADER, TEST, SCHEDULE))
@@ -28,6 +29,7 @@ KINDS = (
     Kind(
         "Grok Bot",
         ("Under Connect apps, add a custom connector with the address below.", HEADER, TEST, SCHEDULE),
+        brand="grok",
     ),
     Kind(
         "Claude Duet",
@@ -37,6 +39,7 @@ KINDS = (
             TEST,
             SCHEDULE,
         ),
+        brand="claude",
     ),
     Kind(
         "Muse",
@@ -47,6 +50,7 @@ KINDS = (
             TEST,
             SCHEDULE,
         ),
+        brand="muse",
     ),
     Kind(
         "Instinct",
@@ -56,13 +60,15 @@ KINDS = (
             TEST,
             SCHEDULE,
         ),
+        brand="instinct",
     ),
     Kind(
         "ChatGPT dots",
         ("In ChatGPT, add a custom MCP server with the address below and choose OAuth.", SIGN_IN, TEST, SCHEDULE),
         needs_token=False,
+        brand="dots",
     ),
-    Kind("Hermes Agent", OTHER.steps),
+    Kind("Hermes Agent", OTHER.steps, brand="hermes"),
     OTHER,
 )
 KINDS_BY_NAME = {kind.name: kind for kind in KINDS}

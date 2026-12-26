@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from nightshift.context import AppContext
 from nightshift.errors import NightshiftError
-from nightshift.models import DecisionPolicy, DecisionStatus, Goal, GoalStatus, Task, TaskStatus
+from nightshift.models import Agent, DecisionPolicy, DecisionStatus, Goal, GoalStatus, Task, TaskStatus
 from nightshift.services import agents, approvals, events, goals, tasks
 from nightshift.web import deadline, timeline
 from nightshift.web.forms import FormText, Rejected, redirect, rejected
@@ -31,6 +31,8 @@ class GoalRow:
     waiting: int
     done: int
     total: int
+    members: list[Agent]
+    last_active: datetime
 
 
 @dataclass(frozen=True)
@@ -94,7 +96,14 @@ def _group(all_tasks: list[Task], now: datetime) -> TaskGroups:
 
 def _goal_row(session: Session, goal: Goal, waiting: int) -> GoalRow:
     counted = [task for task in tasks.list_for_goal(session, goal.id) if task.status != TaskStatus.CANCELLED]
-    return GoalRow(goal, waiting, sum(task.status == TaskStatus.DONE for task in counted), len(counted))
+    return GoalRow(
+        goal=goal,
+        waiting=waiting,
+        done=sum(task.status == TaskStatus.DONE for task in counted),
+        total=len(counted),
+        members=goals.members(session, goal.id),
+        last_active=events.timeline(session, goal.id, limit=1)[0].created_at,
+    )
 
 
 def _set_members(session: Session, goal_id: UUID, wanted: set[UUID], *, now: datetime) -> None:
@@ -130,19 +139,32 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
     @router.get("/")
     def list_goals(request: Request) -> Response:
         with context.database.transaction() as session:
-            waiting = Counter(approval.goal_id for approval in approvals.list_pending(session))
+            pending = approvals.list_pending(session)
+            waiting = Counter(approval.goal_id for approval in pending)
             rows = [_goal_row(session, goal, waiting[goal.id]) for goal in goals.list_all(session)]
             order = [GoalStatus.ACTIVE, GoalStatus.PAUSED, GoalStatus.DONE, GoalStatus.CANCELLED]
             rows.sort(key=lambda row: (row.waiting == 0, order.index(GoalStatus(row.goal.status))))
             ended = (GoalStatus.DONE, GoalStatus.CANCELLED)
+            everyone = agents.list_all(session)
+            working = [agent for agent in everyone if not agent.revoked_at]
+            now = context.now()
             return render_page(
                 request,
                 session,
                 "goals.html",
-                now=context.now(),
+                now=now,
+                lanes=timeline.activity(events.recent(session, limit=ACTIVITY_EVENTS), working, now=now),
                 current=[row for row in rows if row.waiting or row.goal.status not in ended],
                 ended=[row for row in rows if not row.waiting and row.goal.status in ended],
-                has_agents=any(not agent.revoked_at for agent in agents.list_all(session)),
+                has_agents=bool(working),
+                pending=pending,
+                names={agent.id: agent.name for agent in everyone},
+                titles={row.goal.id: row.goal.title for row in rows},
+                decisions_by_id={
+                    decision.id: decision
+                    for goal_id in waiting
+                    for decision in approvals.list_decisions(session, goal_id)
+                },
             )
 
     @router.get("/goals/new")

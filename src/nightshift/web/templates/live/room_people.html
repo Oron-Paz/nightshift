@@ -1,0 +1,12 @@
+{% import "parts.html" as parts with context %}
+{% set here_now = present | rejectattr("agent.revoked_at") | list %}
+{% set busy = here_now | selectattr("working_on") | list if goal.status == "active" else [] %}
+<div id="room-people" class="room-people" {% if oob %}hx-swap-oob="true"{% endif %}>
+  {% if here_now %}<span class="faces">{% for person in here_now[:6] %}<span class="face{{ " is-working" if person in busy }}">{{ parts.avatar(person.agent.name) }}</span>{% endfor %}</span>{% endif %}
+  <p class="meta">
+    {% if goal.status != "active" %}{{ parts.status(goal) }}
+    {% elif not here_now %}No agents yet
+    {% elif not busy %}{{ here_now | length }} agent{{ "s" if here_now | length > 1 }}, none working right now
+    {% else %}{% for person in busy %}{% if not loop.first %}{{ " and " if loop.last else ", " }}{% endif %}<bdi>{{ person.agent.name }}</bdi>{% endfor %} {{ "are" if busy | length > 1 else "is" }} working{% endif %}
+  </p>
+</div>

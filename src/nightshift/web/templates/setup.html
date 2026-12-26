@@ -1,10 +1,7 @@
 {% import "parts.html" as parts with context %}
-<ol class="steps">{% for step in kind.steps %}<li>{{ step }}</li>{% endfor %}</ol>
+<ol class="setup-steps">{% for step in kind.steps %}<li>{{ step }}</li>{% endfor %}</ol>
 {{ parts.copyable("url-" ~ agent.id, "Server address", mcp_url) }}
-{% if token and kind.needs_token %}
-{{ parts.copyable("header-" ~ agent.id, "Authorization header value", "Bearer " ~ token) }}
-{{ parts.copyable("token-" ~ agent.id, "Token on its own", token) }}
-{% elif kind.needs_token %}
-<p class="hint">The token was shown when you created it. If you don't have it, choose New token.</p>
+{% if kind.needs_token and not token %}
+<p class="hint">The token was shown when you created it. If you don't have it, choose New token from the menu beside Connect.</p>
 {% endif %}
 {{ parts.copyable("instruction-" ~ agent.id, "Standing instruction", instruction) }}

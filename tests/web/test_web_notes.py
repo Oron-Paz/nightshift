@@ -113,7 +113,7 @@ def test_history_shows_changes_and_restores(owner, database, guide):
     assert "The title changed from" in page
     assert "Restore version" not in page
     first = owner.get(f"/notes/{guide.id}/history?version=1").text
-    assert "This is the first version." in first
+    assert "Version 1, the first" in first
     assert "Restore version 1" in first
     assert owner.get(f"/notes/{guide.id}/history?version=9").status_code == 404
 
@@ -193,3 +193,10 @@ def test_download(owner, database, clock):
 def test_note_changes_appear_in_the_goals_history(owner, memory):
     page = owner.get(f"/goals/{memory.goal_id}").text
     assert re.search(r'added the memory <q dir="auto">Prices</q>', page)
+
+
+def test_diff_only_says_lines_are_left_out_when_they_are():
+    ten_lines = "\n".join(str(number) for number in range(10))
+    assert compare("one\ntwo", "one\n2")[0].change == "same"
+    assert compare("", "one")[0].change == "added"
+    assert compare(ten_lines, ten_lines + "\nmore")[0].change == "gap"

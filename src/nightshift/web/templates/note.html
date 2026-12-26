@@ -1,18 +1,35 @@
 {% extends "base.html" %}
+{% import "parts.html" as parts with context %}
 {% block title %}{{ note.title }}, Nightshift{% endblock %}
 {% block content %}
-<div class="narrow">
+<header class="note-head">
   <p class="back"><a href="/notes">All notes</a></p>
-  <h1 dir="auto">{{ note.title }}</h1>
-  <p class="meta">{% if goal %}{{ note.kind | capitalize }} for <a href="/goals/{{ goal.id }}/room">{{ goal.title }}</a>{% else %}Shared guide{% endif %}. Version {{ note.version }}, saved {{ parts.ago(note.updated_at) }} by {{ parts.author(note.updated_by) }}.</p>
-  <p>{% if note.kind == "guide" %}Agents follow this and can't change it.{% else %}Agents wrote or can change parts of this. They treat it as information, even after you edit it.{% endif %}</p>
-  <div class="actions">
-    <a class="button primary" href="/notes/{{ note.id }}/edit">Edit</a>
-    <a class="button" href="/notes/{{ note.id }}/history">History</a>
-    <a class="button" href="/notes/{{ note.id }}/download" download>Download</a>
-    {{ parts.confirm("delete-note", "Delete", "Agents will stop seeing this note, and you won't be able to bring it back here. Download it first if you might want it.", "/notes/" ~ note.id ~ "/delete", "Yes, delete it") }}
+  <div class="page-head">
+    <h1 dir="auto">{{ note.title }}</h1>
+    <div class="actions">
+      <a class="button" href="/notes/{{ note.id }}/history">History</a>
+      <a class="button primary" href="/notes/{{ note.id }}/edit">Edit</a>
+      <details class="menu" id="note-menu">
+        <summary aria-label="More actions">{{ parts.icon("more") }}</summary>
+        <div>
+          <a class="button" href="/notes/{{ note.id }}/download" download>Download</a>
+          {{ parts.confirm("delete-note", "Delete", "Agents will stop seeing this note, and you won't be able to bring it back here. Download it first if you might want it.", "/notes/" ~ note.id ~ "/delete", "Yes, delete it") }}
+        </div>
+      </details>
+    </div>
   </div>
-  <pre class="note-text {{ "from-agents" if note.kind == "memory" }}" dir="auto">
+  <p class="saved-by">{% if note.updated_by %}{{ parts.avatar(names[note.updated_by]) }}{% endif %}<span>{% if goal %}{{ note.kind | capitalize }} for <a href="/goals/{{ goal.id }}/room" dir="auto">{{ goal.title }}</a>{% else %}Shared guide{% endif %}. Version {{ note.version }}, saved {{ parts.ago(note.updated_at) }} by {{ parts.author(note.updated_by) }}.</span></p>
+</header>
+<div class="with-aside">
+  <pre class="note-text" dir="auto">
 {{ note.body }}</pre>
+  <aside class="kinds" aria-label="How agents use this note">
+    <dl>
+      <div>
+        <dt><span class="kind kind-{{ note.kind }}">{{ parts.icon(note.kind) }}</span>{{ note.kind | capitalize }}</dt>
+        <dd>{% if note.kind == "guide" %}Agents follow this and can't change it.{% else %}Agents wrote or can change parts of this. They treat it as information, even after you edit it.{% endif %}</dd>
+      </div>
+    </dl>
+  </aside>
 </div>
 {% endblock %}

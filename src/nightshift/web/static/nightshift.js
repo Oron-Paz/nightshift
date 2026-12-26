@@ -131,7 +131,23 @@ document.addEventListener("htmx:load", (event) => {
   separateDays(list);
 });
 
+function closePopovers(target) {
+  for (const details of document.querySelectorAll(".confirm[open], .menu[open]")) {
+    if (!details.contains(target ?? null)) details.open = false;
+  }
+}
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    document.activeElement.closest(".confirm[open], .menu[open]")?.querySelector("summary").focus();
+    closePopovers();
+  }
+  const sends = event.key === "Enter" && (event.metaKey || event.ctrlKey);
+  if (sends && event.target.matches(".composer textarea")) event.target.form.requestSubmit();
+});
+
 document.addEventListener("click", (event) => {
+  closePopovers(event.target);
   const button = event.target.closest("[data-copy]");
   if (button) copy(button);
 });

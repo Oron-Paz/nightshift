@@ -1,8 +1,11 @@
 {% set oob = true %}
 <ol id="new-messages" hx-swap-oob="beforeend:#messages">{% include "live/feed_items.html" %}</ol>
+{% import "room_parts.html" as chat with context %}
+{% for entry in feed.resolved %}{{ chat.request_state(entry, oob=true) }}{% endfor %}
 {% include "live/inbox_count.html" %}
 {% include "live/room_list.html" %}
 {% if goal %}
+{% include "live/room_people.html" %}
 {% include "live/presence.html" %}
 {% include "live/requests.html" %}
 {% include "live/room_notes.html" %}

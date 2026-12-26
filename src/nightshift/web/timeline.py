@@ -1,12 +1,15 @@
+import re
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
-from datetime import datetime, timedelta
+from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
 from nightshift.models import ActorType, Agent, Event, EventType
 
 HOURS_SHOWN = 24
+CONTINUES_WITHIN = timedelta(minutes=10)
+SHORTEST_RUN = 4
 OWNER = "You"
 SYSTEM = "Nightshift"
 GOAL_FIELDS = {
@@ -28,6 +31,18 @@ MESSAGES = {
     EventType.QUESTION_ANSWERED,
 }
 REQUESTS = {EventType.DECISION_PROPOSED, EventType.QUESTION_ASKED}
+VERDICTS = {EventType.DECISION_APPROVED, EventType.DECISION_REJECTED, EventType.QUESTION_ANSWERED}
+QUESTIONS = {EventType.QUESTION_ASKED, EventType.QUESTION_ANSWERED}
+LIST_ITEM = re.compile(r"\s*(?:(\d{1,3})[.)]|[-*•])\s+(\S.*)")
+
+
+@dataclass
+class Block:
+    """A paragraph, or a list whose items keep the numbers their author gave them."""
+
+    kind: str
+    text: str = ""
+    items: list[tuple[str, str]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -44,6 +59,8 @@ class Entry:
     subject: str = ""
     after: str = ""
     body: str = ""
+    request: str = ""
+    continues: bool = False
 
     @property
     def is_message(self) -> bool:
@@ -57,6 +74,41 @@ class Entry:
     @property
     def is_plain(self) -> bool:
         return self.type == EventType.UPDATE_POSTED and not self.subject
+
+    @property
+    def is_update(self) -> bool:
+        return self.type == EventType.UPDATE_POSTED
+
+    @property
+    def is_result(self) -> bool:
+        return self.type == EventType.TASK_DONE
+
+    @property
+    def is_verdict(self) -> bool:
+        return self.type in VERDICTS
+
+    @property
+    def is_question(self) -> bool:
+        return self.type in QUESTIONS
+
+    @property
+    def is_minor(self) -> bool:
+        return not self.is_message and self.type != EventType.GOAL_STATUS_CHANGED
+
+    @property
+    def blocks(self) -> list[Block]:
+        return blocks(self.body)
+
+
+@dataclass(frozen=True)
+class Run:
+    """Minor events in a row, shown folded."""
+
+    entries: list[Entry]
+
+    @property
+    def actors(self) -> list[Entry]:
+        return list({entry.actor: entry for entry in self.entries}.values())
 
 
 @dataclass(frozen=True)
@@ -72,6 +124,70 @@ class Lane:
 
 def entries(events: Iterable[Event], names: Mapping[UUID, str]) -> list[Entry]:
     return [_entry(event, names) for event in events]
+
+
+def grouped(entries: Iterable[Entry]) -> list[Entry]:
+    shown: list[Entry] = []
+    for entry in entries:
+        shown.append(replace(entry, continues=bool(shown) and _continues(shown[-1], entry)))
+    return shown
+
+
+def _continues(last: Entry, entry: Entry) -> bool:
+    return (
+        last.is_message
+        and entry.is_message
+        and (last.actor, last.by_agent, last.goal_id) == (entry.actor, entry.by_agent, entry.goal_id)
+        and entry.at - last.at < CONTINUES_WITHIN
+    )
+
+
+def folded(entries: Iterable[Entry]) -> list[Entry | Run]:
+    rows: list[Entry | Run] = []
+    run: list[Entry] = []
+    for entry in entries:
+        if run and not (entry.is_minor and _same_day_and_goal(run[-1], entry)):
+            rows += _fold(run)
+            run = []
+        if entry.is_minor:
+            run.append(entry)
+        else:
+            rows.append(entry)
+    return rows + _fold(run)
+
+
+def _same_day_and_goal(last: Entry, entry: Entry) -> bool:
+    days = [each.at.astimezone(UTC).date() for each in (last, entry)]
+    return days[0] == days[1] and last.goal_id == entry.goal_id
+
+
+def _fold(run: list[Entry]) -> list[Entry | Run]:
+    if len(run) < SHORTEST_RUN:
+        return list(run)
+    return [Run(run[:-1]), run[-1]]
+
+
+def blocks(text: str) -> list[Block]:
+    found: list[Block] = []
+    for line in text.splitlines():
+        item = LIST_ITEM.fullmatch(line)
+        last = found[-1] if found else None
+        if item:
+            kind = "ordered" if item[1] else "bulleted"
+            if last is None or last.kind != kind:
+                last = Block(kind)
+                found.append(last)
+            last.items.append((item[1] or "", item[2]))
+        elif last and last.items and line.startswith((" ", "\t")) and line.strip():
+            number, words = last.items[-1]
+            last.items[-1] = (number, f"{words}\n{line.strip()}")
+        elif last and last.kind == "text":
+            last.text += f"\n{line}"
+        else:
+            found.append(Block("text", line))
+    for block in found:
+        block.text = block.text.strip("\n")
+    return [block for block in found if block.items or block.text.strip()]
 
 
 def activity(events: Iterable[Event], members: Iterable[Agent], *, now: datetime) -> list[Lane]:
@@ -108,6 +224,8 @@ def _entry(event: Event, names: Mapping[UUID, str]) -> Entry:
         at=event.created_at,
         actor=actor,
         by_agent=by_agent,
+        request=event.payload.get("decision_id") or event.payload.get("approval_id") or "",
+        continues=False,
         **sentence,
     )
 

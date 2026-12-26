@@ -1,12 +1,13 @@
 {% import "parts.html" as parts with context %}
 <section id="timeline" aria-labelledby="timeline-title" {% if oob %}hx-swap-oob="true"{% endif %}>
-  <h2 id="timeline-title">Timeline</h2>
+  <details class="more" id="history" {% if before %}open{% endif %}>
+  <summary><h2 id="timeline-title">History</h2></summary>
   {% if before %}<p class="pager"><a href="/goals/{{ goal.id }}#timeline">Back to the newest</a></p>{% endif %}
   <ol class="timeline" reversed>
     {% for entry in entries %}
-    <li {% if entry.by_agent %}class="by-agent"{% endif %}>
+    <li {% if entry.by_agent %}class="by-agent by-{{ brands[entry.actor] or "other" }}"{% endif %}>
       <p class="meta">{{ parts.clock(entry.at) }}</p>
-      <p class="sentence"><bdi class="actor">{{ entry.actor }}</bdi>{% if entry.by_agent %}<span class="visually-hidden"> (agent)</span>{% endif %} {{ entry.before }}{% if entry.subject %} <q dir="auto">{{ entry.subject }}</q>{% endif %}{% if entry.after %} {{ entry.after }}{% endif %}</p>
+      <p class="sentence"><bdi class="actor">{{ entry.actor }}</bdi>{% if entry.by_agent %}<span class="meta"> (agent)</span>{% endif %} {{ entry.before }}{% if entry.subject %} <q dir="auto">{{ entry.subject }}</q>{% endif %}{% if entry.after %} {{ entry.after }}{% endif %}</p>
       {% if entry.body and entry.by_agent %}{{ parts.said(entry.actor, entry.body) }}
       {% elif entry.body %}<p class="own-words" dir="auto">{{ entry.body }}</p>{% endif %}
     </li>
@@ -14,4 +15,5 @@
   </ol>
   {% if not entries %}<p class="empty">Nothing older than this.</p>{% endif %}
   {% if older %}<p class="pager"><a href="/goals/{{ goal.id }}?before={{ older }}#timeline">Older events</a></p>{% endif %}
+  </details>
 </section>

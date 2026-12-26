@@ -9,8 +9,9 @@ from sqlalchemy.orm import Session
 
 from nightshift import limits
 from nightshift.clock import format_time
-from nightshift.services import approvals
+from nightshift.services import agents, approvals
 from nightshift.web import auth
+from nightshift.web.connecting import kind_named
 
 HERE = Path(__file__).parent
 NOTICE_KEY = "notice"
@@ -55,5 +56,9 @@ def render(request: Request, template: str, *, status_code: int = 200, **values:
 def render_page(
     request: Request, session: Session, template: str, *, now: datetime, status_code: int = 200, **values: Any
 ) -> HTMLResponse:
-    values |= {"now": now, "waiting_count": len(approvals.list_pending(session))}
+    values |= {
+        "now": now,
+        "waiting_count": len(approvals.list_pending(session)),
+        "brands": {agent.name: kind_named(agent.kind).brand for agent in agents.list_all(session)},
+    }
     return render(request, template, status_code=status_code, **values)

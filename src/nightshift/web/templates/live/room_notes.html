@@ -1,9 +1,10 @@
+{% import "parts.html" as parts with context %}
 <section id="room-notes" aria-labelledby="room-notes-title" {% if oob %}hx-swap-oob="true"{% endif %}>
   <h2 id="room-notes-title">Guides and memory</h2>
   {% if notes %}
-  <ul class="plain">
+  <ul class="listed">
     {% for note in notes %}
-    <li><a href="/notes/{{ note.id }}" dir="auto">{{ note.title }}</a> <span class="meta">{% if note.goal_id %}{{ note.kind }}{% else %}shared guide{% endif %}, {{ note.updated_at | relative_to(now) }}</span></li>
+    <li>{{ parts.icon(note.kind) }}<a href="/notes/{{ note.id }}" dir="auto">{{ note.title }}</a> <span class="meta">{% if note.goal_id %}{{ note.kind }}{% else %}shared guide{% endif %}, {{ note.updated_at | relative_to(now) }}</span></li>
     {% endfor %}
   </ul>
   {% else %}

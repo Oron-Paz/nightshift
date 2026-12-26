@@ -1,0 +1,66 @@
+{% import "parts.html" as parts with context %}
+
+{% macro room_link(entry) %}{% if goal_titles %}<a class="in-goal" href="/goals/{{ entry.goal_id }}/room" dir="auto"><span class="visually-hidden">in </span>{{ goal_titles[entry.goal_id] }}</a>{% endif %}{% endmacro %}
+
+{% macro words(entry) %}
+<blockquote dir="auto">
+  {% for block in entry.blocks %}
+  {% if block.kind == "ordered" %}
+  <ol>{% for number, item in block["items"] %}<li value="{{ number }}" dir="auto">{{ item }}</li>{% endfor %}</ol>
+  {% elif block.kind == "bulleted" %}
+  <ul>{% for _, item in block["items"] %}<li dir="auto">{{ item }}</li>{% endfor %}</ul>
+  {% else %}
+  <p dir="auto">{{ block.text }}</p>
+  {% endif %}
+  {% endfor %}
+</blockquote>
+{% endmacro %}
+
+{% macro request_state(entry, oob=false) %}
+{% set approval = waiting.get(entry.request) %}
+{% set verdict = "answered" if entry.is_question else verdicts.get(entry.request) %}
+<p class="request-state" id="state-{{ entry.request }}" {% if oob %}hx-swap-oob="true"{% endif %}>
+  {% if approval %}
+  <span class="waiting">Waiting for you</span>
+  <a class="button" href="{% if not goal %}/goals/{{ entry.goal_id }}/room{% endif %}#request-{{ approval.id }}">{{ "Answer" if entry.is_question else "Review" }}</a>
+  {% elif verdict %}
+  <span class="verdict-{{ verdict }}">{{ parts.icon("cancelled" if verdict == "rejected" else "done") }}{{ verdict | capitalize }}</span>
+  {% endif %}
+</p>
+{% endmacro %}
+
+{% macro message(entry) %}
+<li id="event-{{ entry.id }}" data-at="{{ entry.at.isoformat() }}" class="bubble {{ "from-agent" if entry.by_agent else "from-owner" }}{{ " continues" if entry.continues }}">
+  {% if entry.by_agent %}{{ parts.avatar(entry.actor) }}{% endif %}
+  <p class="byline"><span><bdi class="actor">{{ entry.actor }}</bdi>{% if entry.by_agent %} (agent){% endif %}</span> {{ room_link(entry) }} {{ parts.time_only(entry.at) }}</p>
+  <div class="words{{ " is-request" if entry.is_request }}">
+    {% if entry.is_request %}
+    <p class="lead">{{ entry.before }}</p>
+    <blockquote dir="auto"><strong>{{ entry.subject }}</strong></blockquote>
+    {% elif not entry.is_plain %}
+    <p class="lead">{% if entry.is_result %}{{ parts.icon("done") }}{% endif %}<span>{{ "about" if entry.is_update else entry.before }}{% if entry.subject %} <q dir="auto">{{ entry.subject }}</q>{% endif %}</span></p>
+    {% endif %}
+    {% if entry.body %}{{ words(entry) }}{% endif %}
+    {% if entry.is_request %}{{ request_state(entry) }}{% endif %}
+  </div>
+</li>
+{% endmacro %}
+
+{% macro minor_words(entry) %}<span><bdi>{{ entry.actor }}</bdi>{% if entry.by_agent %}<span class="visually-hidden"> (agent)</span>{% endif %} {{ entry.before }}{% if entry.subject %} <q dir="auto">{{ entry.subject }}</q>{% endif %}{% if entry.after %} {{ entry.after }}{% endif %}</span> {{ room_link(entry) }} {{ parts.time_only(entry.at) }}{% endmacro %}
+
+{% macro minor_class(entry) %}routine{% if entry.by_agent %} by-{{ brands[entry.actor] or "other" }}{% endif %}{% endmacro %}
+
+{% macro minor(entry) %}
+<li id="event-{{ entry.id }}" data-at="{{ entry.at.isoformat() }}" class="{{ minor_class(entry) }}">{{ minor_words(entry) }}</li>
+{% endmacro %}
+
+{% macro run(entries, actors) %}
+<li class="run" data-at="{{ entries[0].at.isoformat() }}">
+  <details>
+    <summary><span class="run-label">{{ entries | length }} more changes by {% for actor in actors %}{% if not loop.first %}{{ " and " if loop.last else ", " }}{% endif %}<bdi>{{ "you" if actor.actor == "You" and not actor.by_agent else actor.actor }}</bdi>{% endfor %}</span></summary>
+    <ul>
+      {% for entry in entries %}<li id="event-{{ entry.id }}" class="{{ minor_class(entry) }}">{{ minor_words(entry) }}</li>{% endfor %}
+    </ul>
+  </details>
+</li>
+{% endmacro %}

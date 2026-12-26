@@ -1,21 +1,9 @@
-{% import "parts.html" as parts with context %}
-{% macro room_link(entry) %}{% if goal_titles %} in <a href="/goals/{{ entry.goal_id }}/room">{{ goal_titles[entry.goal_id] }}</a>{% endif %}{% endmacro %}
+{% import "room_parts.html" as chat with context %}
 {% set days = namespace(last="") %}
-{% for entry in feed.entries %}
-{% set day = entry.at | utc_day %}
+{% for row in feed.rows %}
+{% set day = (row.entries[0] if row.entries else row).at | utc_day %}
 {% if not oob and day != days.last %}<li class="day">{{ day }}</li>{% set days.last = day %}{% endif %}
-{% if entry.is_message %}
-<li id="event-{{ entry.id }}" data-at="{{ entry.at.isoformat() }}" class="bubble {{ "from-agent" if entry.by_agent else "from-owner" }}">
-  <p class="byline"><bdi class="actor">{{ entry.actor }}</bdi>{% if entry.by_agent %} (agent){% endif %}{{ room_link(entry) }}, {{ parts.time_only(entry.at) }}</p>
-  {% if entry.is_request %}
-  <p class="lead">{{ entry.before }}</p>
-  <blockquote dir="auto"><strong>{{ entry.subject }}</strong></blockquote>
-  {% elif not entry.is_plain %}
-  <p class="lead">{{ entry.before }}{% if entry.subject %} <q dir="auto">{{ entry.subject }}</q>{% endif %}</p>
-  {% endif %}
-  {% if entry.body %}<blockquote dir="auto">{{ entry.body }}</blockquote>{% endif %}
-</li>
-{% else %}
-<li id="event-{{ entry.id }}" data-at="{{ entry.at.isoformat() }}" class="routine"><bdi>{{ entry.actor }}</bdi>{% if entry.by_agent %}<span class="visually-hidden"> (agent)</span>{% endif %} {{ entry.before }}{% if entry.subject %} <q dir="auto">{{ entry.subject }}</q>{% endif %}{% if entry.after %} {{ entry.after }}{% endif %}{{ room_link(entry) }}, {{ parts.time_only(entry.at) }}</li>
-{% endif %}
+{% if row.entries %}{{ chat.run(row.entries, row.actors) }}
+{% elif row.is_message %}{{ chat.message(row) }}
+{% else %}{{ chat.minor(row) }}{% endif %}
 {% endfor %}

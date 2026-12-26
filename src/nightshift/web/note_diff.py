@@ -13,4 +13,6 @@ class DiffLine:
 
 def compare(old: str, new: str) -> list[DiffLine]:
     lines = unified_diff(old.splitlines(), new.splitlines(), lineterm="", n=LINES_AROUND_A_CHANGE)
-    return [DiffLine(CHANGES.get(line[0], "same"), line[1:]) for line in list(lines)[2:]]
+    shown = [DiffLine(CHANGES.get(line[0], "same"), line[1:]) for line in list(lines)[2:]]
+    starts_at_the_top = bool(shown) and shown[0].text.startswith(("@ -0", "@ -1,", "@ -1 "))
+    return shown[1:] if starts_at_the_top else shown

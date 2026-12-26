@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from nightshift.context import AppContext
 from nightshift.errors import NightshiftError
 from nightshift.models import Agent
-from nightshift.services import agents
+from nightshift.services import agents, goals
 from nightshift.web import connecting
 from nightshift.web.forms import FormText, Rejected, redirect, rejected
 from nightshift.web.templating import render_page
@@ -23,7 +23,11 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
             "agents.html",
             now=context.now(),
             status_code=problem.status_code if problem else 200,
-            active=[(agent, connecting.kind_named(agent.kind)) for agent in everyone if not agent.revoked_at],
+            active=[
+                (agent, connecting.kind_named(agent.kind), len(goals.list_for_agent(session, agent)))
+                for agent in everyone
+                if not agent.revoked_at
+            ],
             revoked=[agent for agent in everyone if agent.revoked_at],
             kinds=connecting.KINDS,
             rejected=problem,

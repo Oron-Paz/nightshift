@@ -2,22 +2,21 @@
 {% import "parts.html" as parts with context %}
 {% block title %}{{ goal.title if goal else "All rooms" }}, Nightshift{% endblock %}
 {% block body_class %}in-room{% endblock %}
-{% block footer %}{% endblock %}
 {% set here = "/goals/" ~ goal.id ~ "/room" if goal else "/rooms" %}
-{% block content %}
-<div class="room {% if not goal %}all-rooms{% endif %}">
+{% block sidebar %}
   <nav class="room-list" id="room-list" aria-label="Rooms" tabindex="-1">
     <div class="panel-head"><h2>Rooms</h2><a class="button panel-close" href="#chat">Close</a></div>
     {% include "live/room_list.html" %}
   </nav>
-
+{% endblock %}
+{% block content %}
+<div class="room {% if not goal %}all-rooms{% endif %}">
   <section class="chat" id="chat" aria-labelledby="chat-title" tabindex="-1">
     <header class="chat-head">
+      <a class="button to-rooms" href="#room-list"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg><span class="visually-hidden">Rooms</span></a>
       <h1 id="chat-title" dir="auto">{{ goal.title if goal else "All rooms" }}</h1>
-      <p class="panel-links">
-        <a class="button" href="#room-list">Rooms</a>
-        {% if goal %}<a class="button" href="#context">Details{% if pending %} <b class="count">{{ pending | length }}<span class="visually-hidden"> waiting for you</span></b>{% endif %}</a>{% endif %}
-      </p>
+      {% if goal %}{% include "live/room_people.html" %}{% else %}<p class="meta">Everything happening across your goals</p>{% endif %}
+      {% if goal %}<a class="button to-context" href="#context">Details{% if pending %} <b class="count">{{ pending | length }}<span class="visually-hidden"> waiting for you</span></b>{% endif %}</a>{% endif %}
     </header>
     <div class="chat-scroll" role="region" aria-label="Messages" tabindex="0">
       <div>
@@ -25,8 +24,14 @@
           {% if feed.earlier %}
           <li id="earlier"><a class="button" href="{{ here }}?before={{ feed.earlier }}" hx-get="{{ here }}?before={{ feed.earlier }}" hx-select="#messages > li" hx-target="#earlier" hx-swap="outerHTML">Load earlier</a></li>
           {% endif %}
+          {% if goal and not feed.earlier %}
+          <li class="intro">
+            <h2>This is where the work happens</h2>
+            <p>{% if present %}Updates, questions and results show up here as agents check in.{% else %}Updates, questions and results show up here once agents join. <a href="/goals/{{ goal.id }}#members">Add an agent</a> to get started.{% endif %}</p>
+          </li>
+          {% endif %}
           {% include "live/feed_items.html" %}
-          <li class="empty">{% if goal %}Nothing here yet. Your agents' updates, questions and results will show up as they check in.{% else %}No activity yet. <a href="/goals/new">Create a goal</a> and its room appears here.{% endif %}</li>
+          {% if not goal %}<li class="empty"><h2>No activity yet</h2><p>Each goal gets a room where you can watch agents work and write to them.</p><p><a class="button primary" href="/goals/new">Create a goal</a></p></li>{% endif %}
         </ol>
         {% if before %}<p class="pager"><a class="button" href="{{ here }}">Back to the newest</a></p>{% endif %}
       </div>
@@ -36,18 +41,17 @@
       {{ parts.csrf() }}
       {{ parts.problem("message") }}
       <label class="visually-hidden" for="message">Message to the agents</label>
-      <textarea id="message" name="text" rows="2" required maxlength="{{ limits.UPDATE_TEXT }}" placeholder="Write to the agents" aria-describedby="message-hint" data-draft {% if rejected and rejected.form == "message" %}autofocus{% endif %}>
+      <textarea id="message" name="text" rows="1" required maxlength="{{ limits.UPDATE_TEXT }}" placeholder="Message the agents" aria-describedby="message-hint" data-draft {% if rejected and rejected.form == "message" %}autofocus{% endif %}>
 {{ parts.typed("message", "text") }}</textarea>
       <button class="primary">Send</button>
       <p class="hint" id="message-hint">
         {% if goal.status == "active" and present %}Agents read this at their next check-in, not right away.
-        {% elif goal.status == "active" %}No agents are on this goal yet. They'll read this once you add them.
-        {% elif goal.status == "paused" %}This goal is paused. Agents won't act on this until you resume it.
-        {% else %}This goal is {{ goal.status }}. Agents won't act on this unless you reopen it.{% endif %}
+        {% elif goal.status == "active" %}No agents are on this goal yet. They'll read this once you <a href="/goals/{{ goal.id }}#members">add them</a>.
+        {% elif goal.status == "paused" %}This goal is paused. Agents won't act on this until you <a href="/goals/{{ goal.id }}">resume it</a>.
+        {% else %}This goal is {{ goal.status }}. Agents won't act on this unless you <a href="/goals/{{ goal.id }}">reopen it</a>.{% endif %}
       </p>
+      <p class="hint keys" aria-hidden="true"><kbd>Ctrl</kbd> or <kbd>⌘</kbd> with <kbd>Enter</kbd> to send</p>
     </form>
-    {% else %}
-    <p class="composer hint">Open a room to write to its agents.</p>
     {% endif %}
   </section>
 

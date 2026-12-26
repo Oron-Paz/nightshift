@@ -1,7 +1,7 @@
 import re
 from pathlib import Path
 
-from nightshift.services import agents
+from nightshift.services import agents, goals
 from nightshift.web.connecting import STANDING_INSTRUCTION
 
 SETUP_GUIDE = Path(__file__).parents[2] / "docs/agents/README.md"
@@ -52,7 +52,7 @@ def test_revoking_stops_the_agent(owner, database, clock, make_agent):
 
 def test_last_seen(owner, database, clock, make_agent):
     _, token = make_agent("Muse")
-    assert "hasn't connected yet" in owner.get("/agents").text
+    assert "Hasn't connected yet" in owner.get("/agents").text
     with database.transaction() as session:
         agents.authenticate(session, token, now=clock())
     clock.advance(hours=3)
@@ -66,3 +66,11 @@ def test_a_refused_agent_keeps_what_was_typed(owner, make_agent):
     assert "already exists" in response.text
     assert 'value="Muse"' in response.text
     assert "<option selected>Instinct</option>" in response.text
+
+
+def test_agents_say_how_many_goals_they_are_on(owner, database, clock, make_agent):
+    agent, _ = make_agent("Muse")
+    assert "No active goals" in owner.get("/agents").text
+    with database.transaction() as session:
+        goals.create(session, title="Plan a trip", definition_of_done="A plan.", agent_ids=[agent.id], now=clock())
+    assert "On 1 active goal<" in owner.get("/agents").text

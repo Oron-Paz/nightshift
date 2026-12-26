@@ -19,7 +19,26 @@ def test_every_page_says_what_to_do_when_empty(owner):
     assert "Start with a goal" in owner.get("/").text
     assert "You have no agents yet" in owner.get("/goals/new").text
     assert "Nothing is waiting for you" in owner.get("/inbox").text
-    assert "Create the first one below" in owner.get("/agents").text
+    assert "Each always-on agent you connect" in owner.get("/agents").text
+
+
+def test_home_shows_progress_and_what_is_missing(owner, database, clock, make_agent, make_goal):
+    goal = make_goal()
+    page = text_of(owner.get("/").text)
+    assert "No agents are set up" in page
+    assert "No tasks yet" in page
+    muse, _ = make_agent("Muse")
+    with database.transaction() as session:
+        goals.add_agent(session, goal.id, muse.id, now=clock())
+        task = tasks.add(session, goal.id, "Find lodging", now=clock())
+        tasks.add(session, goal.id, "Find a bus", now=clock())
+        tasks.claim(session, muse, task.id, now=clock())
+        tasks.finish(session, muse, task.id, "done", "Found it.", now=clock())
+    page = owner.get("/").text
+    assert "No agents are set up" not in page
+    assert "1 of 2 tasks done" in text_of(page)
+    assert 'aria-label="Muse: active in 1 of the last 24 hours"' in page
+    assert "Result from Muse (agent)" in text_of(owner.get(f"/goals/{goal.id}").text)
 
 
 def test_create_goal_approve_decision_and_read_it_in_the_timeline(owner, database, clock, make_agent):
@@ -97,7 +116,7 @@ def test_tasks_show_who_holds_them_and_until_when(owner, database, clock, make_a
         task = tasks.list_for_goal(session, goal.id)[0]
         tasks.claim(session, muse, task.id, 60, now=clock())
     page = text_of(owner.get(f"/goals/{goal.id}").text)
-    assert "In progress Find lodging Muse has this until 2026-01-05 10:00 UTC , in 1 h Added by you" in page
+    assert "In progress 1 Find lodging Muse has this until 2026-01-05 10:00 UTC , in 1 h Added by you" in page
     clock.advance(hours=2)
     assert "Muse ran out of time 1 h ago" in text_of(owner.get(f"/goals/{goal.id}").text)
     assert "Cancelled (1)" in owner.post(f"/goals/{goal.id}/tasks/{task.id}/cancel").text
