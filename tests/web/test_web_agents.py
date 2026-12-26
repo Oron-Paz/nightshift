@@ -1,0 +1,68 @@
+import re
+from pathlib import Path
+
+from nightshift.services import agents
+from nightshift.web.connecting import STANDING_INSTRUCTION
+
+SETUP_GUIDE = Path(__file__).parents[2] / "docs/agents/README.md"
+
+
+def test_the_setup_guide_has_the_same_standing_instruction():
+    assert f"```text\n{STANDING_INSTRUCTION}\n```" in SETUP_GUIDE.read_text()
+
+
+def test_token_is_shown_once_and_never_cached(owner, database, clock):
+    response = owner.post("/agents", {"name": "Muse", "kind": "Muse"})
+    token = re.findall(r"ns_[\w-]+", response.text)[0]
+    assert response.headers["cache-control"] == "no-store"
+    assert response.url.path == "/agents"
+    assert "http://testserver/mcp" in response.text
+    assert "get_brief" in response.text
+    assert "ns_" not in owner.get("/agents").text
+    with database.transaction() as session:
+        agent = agents.authenticate(session, token, now=clock())
+        assert agent and agent.name == "Muse"
+
+
+def test_chatgpt_signs_in_without_a_token(owner):
+    page = owner.post("/agents", {"name": "Dots", "kind": "ChatGPT dots"}).text
+    assert "OAuth" in page
+    assert "ns_" not in page
+
+
+def test_rotating_replaces_the_token(owner, database, clock, make_agent):
+    agent, old = make_agent("Muse")
+    new = re.findall(r"ns_[\w-]+", owner.post(f"/agents/{agent.id}/rotate").text)[0]
+    with database.transaction() as session:
+        assert agents.authenticate(session, old, now=clock()) is None
+        assert agents.authenticate(session, new, now=clock())
+
+
+def test_revoking_stops_the_agent(owner, database, clock, make_agent):
+    agent, token = make_agent("Muse")
+    page = owner.post(f"/agents/{agent.id}/revoke").text
+    assert "Muse is revoked" in page
+    assert "Revoked (1)" in page
+    with database.transaction() as session:
+        assert agents.authenticate(session, token, now=clock()) is None
+    refused = owner.post(f"/agents/{agent.id}/rotate")
+    assert refused.status_code == 409
+    assert "Create a new one instead" in refused.text
+
+
+def test_last_seen(owner, database, clock, make_agent):
+    _, token = make_agent("Muse")
+    assert "hasn't connected yet" in owner.get("/agents").text
+    with database.transaction() as session:
+        agents.authenticate(session, token, now=clock())
+    clock.advance(hours=3)
+    assert "3 h ago" in owner.get("/agents").text
+
+
+def test_a_refused_agent_keeps_what_was_typed(owner, make_agent):
+    make_agent("Muse")
+    response = owner.post("/agents", {"name": "Muse", "kind": "Instinct"})
+    assert response.status_code == 409
+    assert "already exists" in response.text
+    assert 'value="Muse"' in response.text
+    assert "<option selected>Instinct</option>" in response.text

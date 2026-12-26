@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% set heading = "Edit goal" if goal else "New goal" %}
+{% block title %}{{ heading }}, Nightshift{% endblock %}
+{% block content %}
+<div class="narrow">
+  <p class="back"><a href="{{ "/goals/" ~ goal.id if goal else "/" }}">{{ "Back to the goal" if goal else "All goals" }}</a></p>
+  <h1>{{ heading }}</h1>
+  <form class="stack" method="post" action="{{ "/goals/" ~ goal.id ~ "/edit" if goal else "/goals" }}">
+    {{ parts.csrf() }}
+    {{ parts.problem("goal") }}
+    <div>
+      <label for="title">Title</label>
+      <input id="title" name="title" required maxlength="{{ limits.TITLE }}" value="{{ values.title }}" {{ parts.describe("goal") }}>
+    </div>
+    <div>
+      <label for="definition_of_done">What does done look like?</label>
+      <p class="hint" id="done-hint">Agents check their work against this, so say exactly what you want to end up with.</p>
+      <textarea id="definition_of_done" name="definition_of_done" rows="4" required maxlength="{{ limits.DEFINITION_OF_DONE }}" aria-describedby="done-hint">
+{{ values.definition_of_done }}</textarea>
+    </div>
+    <div>
+      <label for="constraints">Constraints (optional)</label>
+      <p class="hint" id="constraints-hint">Budgets, dates, things to avoid. Every agent on the goal can read this, so leave out passwords and other secrets.</p>
+      <textarea id="constraints" name="constraints" rows="3" maxlength="{{ limits.CONSTRAINTS }}" aria-describedby="constraints-hint">
+{{ values.constraints }}</textarea>
+    </div>
+    <div>
+      <label for="due">Deadline (optional)</label>
+      <p class="hint" id="due-hint">In UTC.</p>
+      <input id="due" name="due" type="datetime-local" value="{{ values.due }}" aria-describedby="due-hint" autocomplete="off">
+      <input id="due_offset" name="due_offset" type="hidden" value="{{ values.due_offset }}" autocomplete="off">
+    </div>
+    <fieldset>
+      <legend>When an agent proposes a decision</legend>
+      <label class="choice"><input type="radio" name="decision_policy" value="owner" {% if values.decision_policy != "auto" %}checked{% endif %}><span>Ask me first</span></label>
+      <label class="choice"><input type="radio" name="decision_policy" value="auto" {% if values.decision_policy == "auto" %}checked{% endif %}><span>Approve it automatically</span></label>
+      <p class="hint">Keep the first one for any goal that could spend money or contact people.</p>
+    </fieldset>
+    <fieldset>
+      <legend>Agents on this goal</legend>
+      {% for agent in choices %}
+      <label class="choice"><input type="checkbox" name="agent_ids" value="{{ agent.id }}" {% if agent.id in values.agent_ids %}checked{% endif %}><span><bdi>{{ agent.name }}</bdi>{% if agent.revoked_at %} (revoked){% endif %}</span></label>
+      {% else %}
+      <p class="hint">You have no agents yet. Save the goal now, <a href="/agents">create an agent</a>, then add it from the goal page.</p>
+      {% endfor %}
+      {% if goal and choices %}<p class="hint">If you take an agent off, any task it holds opens up for the others.</p>{% endif %}
+    </fieldset>
+    <button class="primary">{{ "Save changes" if goal else "Create goal" }}</button>
+  </form>
+</div>
+{% endblock %}

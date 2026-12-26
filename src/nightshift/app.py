@@ -17,6 +17,7 @@ from nightshift.mcp_server.server import create_mcp_server
 from nightshift.oauth.routes import create_router as create_oauth_router
 from nightshift.web.auth import LoginRequired
 from nightshift.web.routes import create_router as create_web_router
+from nightshift.web.security import SecurityHeaders
 from nightshift.web.templating import HERE as WEB_DIR
 
 SESSION_SECONDS = 30 * 24 * 60 * 60
@@ -45,6 +46,7 @@ def create_app(settings: Settings, *, clock: Clock = system_clock) -> FastAPI:
         same_site="lax",
         https_only=settings.is_https,
     )
+    app.add_middleware(SecurityHeaders)
 
     @app.exception_handler(LoginRequired)
     async def redirect_to_login(request: Request, error: LoginRequired) -> RedirectResponse:

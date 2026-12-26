@@ -1,0 +1,16 @@
+<section id="activity" class="night" aria-labelledby="activity-title" {% if oob %}hx-swap-oob="true"{% endif %}>
+  <h2 id="activity-title">The last 24 hours</h2>
+  <ul>
+    {% for lane in lanes %}
+    <li>
+      <span class="lane-name"><bdi>{{ lane.name }}</bdi></span>
+      <svg viewBox="0 0 240 12" role="img" aria-label="{{ lane.name }}: active in {{ lane.active_hours }} of the last 24 hours">
+        {% for lit in lane.hours %}<rect class="{{ "lit" if lit else "dark" }}" x="{{ loop.index0 * 10 + 1 }}" y="0" width="8" height="12"/>{% endfor %}
+      </svg>
+      <span class="lane-last">{% if lane.last_active %}{{ lane.last_active | relative_to(now) }}{% else %}not yet{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="scale" aria-hidden="true"><span>24 h ago</span><span>12 h ago</span><span>now</span></p>
+  <p class="key">A window is lit for each hour someone changed something here.</p>
+</section>

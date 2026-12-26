@@ -1,11 +1,39 @@
+{% import "parts.html" as parts with context %}
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "allowScriptTags": false, "historyCacheSize": 0}'>
   <title>{% block title %}Nightshift{% endblock %}</title>
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/nightshift.css">
+  <script src="/static/htmx-2.0.11.min.js" defer></script>
+  <script src="/static/nightshift.js" defer></script>
 </head>
 <body>
-  <main>{% block content %}{% endblock %}</main>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <a class="wordmark" href="/"><img src="/static/icon.svg" alt="" width="22" height="22">Nightshift</a>
+    {% if is_owner %}
+    <nav aria-label="Main">
+      <a href="/" {% if request.url.path == "/" or request.url.path.startswith("/goals") %}aria-current="true"{% endif %}>Goals</a>
+      <a href="/inbox" {% if request.url.path == "/inbox" %}aria-current="page"{% endif %}>Inbox{% include "live/inbox_count.html" %}</a>
+      <a href="/agents" {% if request.url.path.startswith("/agents") %}aria-current="page"{% endif %}>Agents</a>
+    </nav>
+    {% endif %}
+  </header>
+  <main id="main" tabindex="-1">
+    {% set notice = take_notice() %}
+    {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <p id="announcer" class="visually-hidden" role="status">{% block announcement %}{% endblock %}</p>
+  {% if is_owner %}
+  <footer class="bottom">
+    <form method="post" action="/logout">{{ parts.csrf() }}<button class="quiet">Log out</button></form>
+  </footer>
+  {% endif %}
 </body>
 </html>

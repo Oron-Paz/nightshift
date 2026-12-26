@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% import "parts.html" as parts with context %}
+{% block title %}Goals, Nightshift{% endblock %}
+{% macro row(item) %}
+<li {% if item.waiting %}class="needs-you"{% endif %}>
+  <a href="/goals/{{ item.goal.id }}">
+    <span class="goal-title" dir="auto">{{ item.goal.title }}</span>
+    <span class="goal-facts">
+      {{ parts.status(item.goal) }}
+      <span>{% if item.total %}{{ item.done }} of {{ item.total }} tasks done{% else %}No tasks yet{% endif %}</span>
+      {% if item.goal.deadline %}<span>Due {{ item.goal.deadline | relative_to(now) }}</span>{% endif %}
+    </span>
+    {% if item.waiting %}<span class="waiting">{{ item.waiting }} waiting for you</span>{% endif %}
+  </a>
+</li>
+{% endmacro %}
+{% block content %}
+<div class="narrow">
+  <div class="page-head">
+    <h1>{% if waiting_count %}{{ waiting_count }} {{ "thing needs" if waiting_count == 1 else "things need" }} you{% elif current or ended %}Nothing needs you right now{% else %}Start with a goal{% endif %}</h1>
+    {% if waiting_count %}<a class="button lamp" href="/inbox">Open inbox</a>{% endif %}
+    {% if current or ended %}<a class="button" href="/goals/new">New goal</a>{% endif %}
+  </div>
+  {% if not (current or ended) %}
+  <p>A goal is something your agents finish together, each on its own schedule. You say what done looks like, and they check in, pick up tasks and ask you when a choice is yours.</p>
+  <ol class="steps">
+    <li>{% if has_agents %}Your agents are set up.{% else %}<a href="/agents">Create an agent</a> and connect it to this server.{% endif %}</li>
+    <li><a href="/goals/new">Create a goal</a> and choose which agents work on it.</li>
+    <li>Check your inbox for decisions and questions.</li>
+  </ol>
+  {% endif %}
+  {% if current %}<ul class="goals">{% for item in current %}{{ row(item) }}{% endfor %}</ul>{% endif %}
+  {% if ended %}
+  <details id="ended" {% if not current %}open{% endif %}><summary>Finished and cancelled ({{ ended | length }})</summary><ul class="goals">{% for item in ended %}{{ row(item) }}{% endfor %}</ul></details>
+  {% endif %}
+</div>
+{% endblock %}

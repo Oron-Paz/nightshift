@@ -1,0 +1,20 @@
+{% import "parts.html" as parts with context %}
+<section id="decisions" aria-labelledby="decisions-title" {% if oob %}hx-swap-oob="true"{% endif %}>
+  <h2 id="decisions-title">Decisions</h2>
+  {% if resolved %}
+  <ul class="tasks">
+    {% for decision in resolved %}
+    <li>
+      <p class="task-title" dir="auto">{{ decision.summary }}</p>
+      <p class="holder">{{ decision.status | capitalize }} {{ parts.ago(decision.resolved_at) }}</p>
+      <details id="decision-{{ decision.id }}">
+        <summary>Read why <bdi>{{ names[decision.proposed_by] }}</bdi> proposed it</summary>
+        {{ parts.said(names[decision.proposed_by], decision.rationale) }}
+      </details>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">{% if goal.decision_policy == "auto" %}None yet. Agents' decisions are approved automatically on this goal.{% else %}None yet. You'll be asked to approve each one.{% endif %}</p>
+  {% endif %}
+</section>

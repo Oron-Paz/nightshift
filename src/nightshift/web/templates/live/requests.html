@@ -1,0 +1,15 @@
+{% import "parts.html" as parts with context %}
+<section id="requests" class="requests" aria-labelledby="requests-title" {% if oob %}hx-swap-oob="true"{% endif %}>
+  {% set shown = pending | map(attribute="id") | map("string") | list %}
+  {% if rejected and rejected.form not in shown and back == "inbox" %}{{ parts.problem(rejected.form) }}{% endif %}
+  {% if rejected and rejected.form not in shown and back == "goal" and rejected.form not in ("task", "tasks", "members") %}{{ parts.problem(rejected.form) }}{% endif %}
+  {% if back == "goal" and pending %}<h2 id="requests-title">Waiting for you</h2>{% endif %}
+  {% if back == "inbox" %}<h1 id="requests-title">{% if pending %}{{ pending | length }} waiting for you{% else %}Nothing is waiting for you{% endif %}</h1>{% endif %}
+  {% for approval in pending %}
+  {{ parts.request_card(approval, names[approval.requested_by], decisions_by_id.get(approval.decision_id), goals_by_id[approval.goal_id] if goals_by_id else none, back) }}
+  {% endfor %}
+  {% if back == "inbox" and not pending %}
+  <p>When an agent proposes a decision or asks a question, it shows up here. Agents keep working on other tasks while they wait.</p>
+  <p><a class="button" href="/">See your goals</a></p>
+  {% endif %}
+</section>

@@ -1,0 +1,85 @@
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endmacro %}
+
+{% macro clock(value) %}<time datetime="{{ value.isoformat() }}" data-local>{{ value | utc }}</time>{% endmacro %}
+
+{% macro ago(value) %}<time datetime="{{ value.isoformat() }}">{{ value | relative_to(now) }}</time>{% endmacro %}
+
+{% macro problem(form) %}
+{% if rejected and rejected.form == form %}<p class="problem" id="{{ form }}-problem" role="alert" data-unsaved>{{ rejected.message }}</p>{% endif %}
+{% endmacro %}
+
+{% macro describe(form) %}{% if rejected and rejected.form == form %}autofocus aria-describedby="{{ form }}-problem"{% endif %}{% endmacro %}
+
+{% macro typed(form, name) %}{% if rejected and rejected.form == form %}{{ rejected.values.get(name, "") }}{% endif %}{% endmacro %}
+
+{% macro said(who, text) %}
+<figure class="said">
+  <figcaption><bdi>{{ who }}</bdi> (agent) wrote</figcaption>
+  <blockquote dir="auto">{{ text }}</blockquote>
+</figure>
+{% endmacro %}
+
+{% macro confirm(id, label, explanation, action, button, fields={}) %}
+<details class="confirm" id="{{ id }}">
+  <summary>{{ label }}</summary>
+  <form method="post" action="{{ action }}">
+    {{ csrf() }}
+    {% for name, value in fields.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    <p>{{ explanation }}</p>
+    <button class="danger">{{ button }}</button>
+  </form>
+</details>
+{% endmacro %}
+
+{% macro status(goal) %}<span class="status status-{{ goal.status }}">{{ goal.status | capitalize }}</span>{% endmacro %}
+
+{% macro copyable(id, label, text) %}
+<div class="copyable">
+  <h3 id="{{ id }}-label">{{ label }}</h3>
+  <pre id="{{ id }}" tabindex="0" aria-labelledby="{{ id }}-label">{{ text }}</pre>
+  <button type="button" data-copy="{{ id }}" aria-describedby="{{ id }}-label" hidden>Copy</button>
+</div>
+{% endmacro %}
+
+{% macro request_card(approval, name, decision, goal, back) %}
+<article class="request" id="request-{{ approval.id }}">
+  <header>
+    <h3><bdi>{{ name }}</bdi> {{ "proposes a decision" if decision else "has a question" }}</h3>
+    <p class="meta">{% if goal %}<a href="/goals/{{ goal.id }}">{{ goal.title }}</a>, {% endif %}{{ ago(approval.created_at) }}</p>
+  </header>
+  {% if decision %}
+  <figure class="said">
+    <figcaption><bdi>{{ name }}</bdi> (agent) wrote</figcaption>
+    <blockquote dir="auto"><strong>{{ decision.summary }}</strong></blockquote>
+    <blockquote dir="auto">{{ decision.rationale }}</blockquote>
+  </figure>
+  <form method="post" action="/approvals/{{ approval.id }}/decision">
+    {{ csrf() }}<input type="hidden" name="back" value="{{ back }}">
+    {{ problem(approval.id | string) }}
+    <label for="note-{{ approval.id }}">Note for the agents (optional)</label>
+    <textarea id="note-{{ approval.id }}" name="note" rows="2" maxlength="{{ limits.ANSWER }}" {{ describe(approval.id | string) }}>
+{{ typed(approval.id | string, "note") }}</textarea>
+    <div class="verdict">
+      <button class="primary" name="verdict" value="approve">Approve</button>
+      <button name="verdict" value="reject">Reject</button>
+    </div>
+  </form>
+  {% else %}
+  {{ said(name, approval.question) }}
+  <form method="post" action="/approvals/{{ approval.id }}/answer">
+    {{ csrf() }}<input type="hidden" name="back" value="{{ back }}">
+    {{ problem(approval.id | string) }}
+    {% if approval.options %}
+    <fieldset class="options">
+      <legend>Tap an answer to send it</legend>
+      {% for option in approval.options %}<button name="choice" value="{{ option }}" dir="auto">{{ option }}</button>{% endfor %}
+    </fieldset>
+    {% endif %}
+    <label for="typed-{{ approval.id }}">{{ "Or write your own answer" if approval.options else "Your answer" }}</label>
+    <textarea id="typed-{{ approval.id }}" name="typed" rows="2" maxlength="{{ limits.ANSWER }}" {{ describe(approval.id | string) }}>
+{{ typed(approval.id | string, "typed") }}</textarea>
+    <button class="primary">Send answer</button>
+  </form>
+  {% endif %}
+</article>
+{% endmacro %}

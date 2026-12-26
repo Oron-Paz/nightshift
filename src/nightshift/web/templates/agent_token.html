@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Connect {{ agent.name }}, Nightshift{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>Connect <bdi>{{ agent.name }}</bdi></h1>
+  {% if kind.needs_token %}
+  <p class="notice">Copy the token now. It's shown only once. If you lose it, make a new one from the Agents page.{% if rotated %} The old token has stopped working.{% endif %}</p>
+  {% else %}
+  <p class="notice">{{ kind.name }} signs in through your browser, so there's no token to copy.{% if rotated %} It has been signed out and needs to connect again.{% endif %}</p>
+  {% endif %}
+  {% include "setup.html" %}
+  <p><a class="button primary" href="/agents">Back to agents</a></p>
+  <p class="hint">Next, add <bdi>{{ agent.name }}</bdi> to a goal. It only sees goals you put it on.</p>
+</div>
+{% endblock %}

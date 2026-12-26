@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Connect an app · Nightshift{% endblock %}
+{% block content %}
+{% if error %}
+<h1>This app couldn't be connected</h1>
+<p role="alert">{{ error }}</p>
+{% else %}
+<h1>Connect {{ client_name }}?</h1>
+<p>An app calling itself <strong>{{ client_name }}</strong> wants to use Nightshift as one of your agents. Nightshift can't verify that name.</p>
+{% if document_host %}
+<p>Its identity is published by <strong>{{ document_host }}</strong>.</p>
+{% endif %}
+<p>If you approve, access is sent to <strong>{{ redirect_host }}</strong>. Only continue if you recognise that address and started this yourself.</p>
+{% if is_loopback %}
+<p role="alert">That address is a program on the computer you're using now. Any program on it could be asking.</p>
+{% endif %}
+<form method="post" action="/oauth/authorize">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="request_token" value="{{ request_token }}">
+  {% if agents %}
+  <label for="agent_id">Let it act as</label>
+  <select id="agent_id" name="agent_id" required>
+    <option value="">Choose an agent</option>
+    {% for agent in agents %}
+    <option value="{{ agent.id }}">{{ agent.name }}</option>
+    {% endfor %}
+  </select>
+  <p>It will see that agent's goals and post, claim tasks and ask questions under its name. Revoke the agent to cut it off.</p>
+  <button type="submit" class="primary" name="action" value="approve">Connect</button>
+  {% else %}
+  <p>You don't have an active agent yet. Create one in Nightshift, then connect again from the app.</p>
+  {% endif %}
+  <button type="submit" name="action" value="deny" formnovalidate>Cancel</button>
+</form>
+{% endif %}
+{% endblock %}

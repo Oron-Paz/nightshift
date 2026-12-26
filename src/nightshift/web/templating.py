@@ -1,16 +1,57 @@
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from fastapi import Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
+from sqlalchemy.orm import Session
 
+from nightshift import limits
+from nightshift.clock import format_time
+from nightshift.services import approvals
 from nightshift.web import auth
 
 HERE = Path(__file__).parent
+NOTICE_KEY = "notice"
+MINUTE, HOUR, DAY = 60, 60 * 60, 24 * 60 * 60
+
 templates = Jinja2Templates(directory=HERE / "templates")
+templates.env.autoescape = True
+templates.env.trim_blocks = True
+templates.env.lstrip_blocks = True
+
+
+def relative_time(value: datetime, now: datetime) -> str:
+    seconds = (value - now).total_seconds()
+    distance = abs(seconds)
+    if distance < MINUTE:
+        return "just now" if seconds <= 0 else "in under a minute"
+    if distance < HOUR:
+        amount = f"{int(distance // MINUTE)} min"
+    elif distance < 2 * DAY:
+        amount = f"{int(distance // HOUR)} h"
+    else:
+        amount = f"{int(distance // DAY)} days"
+    return f"in {amount}" if seconds > 0 else f"{amount} ago"
+
+
+templates.env.filters["utc"] = format_time
+templates.env.filters["relative_to"] = relative_time
+templates.env.globals["limits"] = limits
 
 
 def render(request: Request, template: str, *, status_code: int = 200, **values: Any) -> HTMLResponse:
-    values |= {"csrf_token": auth.csrf_token(request), "is_owner": auth.is_owner(request)}
+    values |= {
+        "csrf_token": auth.csrf_token(request),
+        "is_owner": auth.is_owner(request),
+        "take_notice": lambda: request.session.pop(NOTICE_KEY, None),
+    }
     return templates.TemplateResponse(request, template, values, status_code=status_code)
+
+
+def render_page(
+    request: Request, session: Session, template: str, *, now: datetime, status_code: int = 200, **values: Any
+) -> HTMLResponse:
+    values |= {"now": now, "waiting_count": len(approvals.list_pending(session))}
+    return render(request, template, status_code=status_code, **values)
