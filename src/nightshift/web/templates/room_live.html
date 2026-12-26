@@ -1,0 +1,10 @@
+{% set oob = true %}
+<ol id="new-messages" hx-swap-oob="beforeend:#messages">{% include "live/feed_items.html" %}</ol>
+{% include "live/inbox_count.html" %}
+{% include "live/room_list.html" %}
+{% if goal %}
+{% include "live/presence.html" %}
+{% include "live/requests.html" %}
+{% include "live/room_notes.html" %}
+{% endif %}
+{% include "live/room_poll.html" %}

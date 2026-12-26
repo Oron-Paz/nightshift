@@ -2,6 +2,10 @@
 
 {% macro clock(value) %}<time datetime="{{ value.isoformat() }}" data-local>{{ value | utc }}</time>{% endmacro %}
 
+{% macro time_only(value) %}<time datetime="{{ value.isoformat() }}" data-local="time">{{ value | utc_time }}</time>{% endmacro %}
+
+{% macro author(agent_id) %}{% if agent_id %}<bdi>{{ names[agent_id] }}</bdi> (agent){% else %}you{% endif %}{% endmacro %}
+
 {% macro ago(value) %}<time datetime="{{ value.isoformat() }}">{{ value | relative_to(now) }}</time>{% endmacro %}
 
 {% macro problem(form) %}
@@ -53,7 +57,7 @@
     <blockquote dir="auto"><strong>{{ decision.summary }}</strong></blockquote>
     <blockquote dir="auto">{{ decision.rationale }}</blockquote>
   </figure>
-  <form method="post" action="/approvals/{{ approval.id }}/decision">
+  <form method="post" action="/approvals/{{ approval.id }}/decision{{ "#context" if back == "room" }}">
     {{ csrf() }}<input type="hidden" name="back" value="{{ back }}">
     {{ problem(approval.id | string) }}
     <label for="note-{{ approval.id }}">Note for the agents (optional)</label>
@@ -66,7 +70,7 @@
   </form>
   {% else %}
   {{ said(name, approval.question) }}
-  <form method="post" action="/approvals/{{ approval.id }}/answer">
+  <form method="post" action="/approvals/{{ approval.id }}/answer{{ "#context" if back == "room" }}">
     {{ csrf() }}<input type="hidden" name="back" value="{{ back }}">
     {{ problem(approval.id | string) }}
     {% if approval.options %}

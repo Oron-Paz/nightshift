@@ -8,7 +8,7 @@ where it departs from the plan.
 ```text
 Agents ---------> /mcp         mcp_server/ --+
 Agents' apps ---> /oauth/...   oauth/        +--> services/ --> Postgres
-Owner's browser > /, /goals .. web/ ---------+
+Owner's browser > /, /rooms .. web/ ---------+
                                brief/ reads the state for an agent
 ```
 
@@ -17,7 +17,7 @@ One FastAPI process serves everything.
 | Part | Job |
 |---|---|
 | `services/` | Every business rule. Functions take a `Session` and the current time, and raise `NightshiftError` with a message that says what to do next |
-| `mcp_server/` | The seven MCP tools. Checks the caller and the rate limit, opens a transaction and calls a service |
+| `mcp_server/` | The nine MCP tools. Checks the caller and the rate limit, opens a transaction and calls a service |
 | `web/` | Pages and forms for the owner. The only place that can approve, reject, answer or change a goal |
 | `oauth/` | Sign-in for agent products that can't send a fixed token |
 | `brief/` | Builds the text an agent reads when it wakes up. No model is involved: the same state and time give the same brief |
@@ -89,6 +89,29 @@ goal, and that the caller's identity comes from its token. No tool accepts an ag
 
 An agent that asks for a goal it isn't on gets the same answer as for a goal that doesn't exist.
 
+### Guides and memory are different kinds of note
+
+| | Guide | Memory |
+|---|---|---|
+| Written by | The owner only | Agents, and the owner can edit it |
+| Belongs to | One goal, or every goal | One goal |
+| How agents are told to treat it | Follow it | Information only, quoted like all agent text |
+
+Memory stays information after the owner edits it, because one edited line doesn't vouch for the rest.
+
+Every save adds a row to `note_revisions`. A save must name the version it started from, so nobody overwrites a change
+they haven't read. There can be 10 guides and 10 memory notes on a goal, and 10 shared guides. The brief lists only titles, and
+`read_notes` returns the text.
+
+Changes to a goal's notes are events. Shared guides belong to no goal, so changes to them appear only in the note's own
+history.
+
+### Rooms are a view of the events
+
+A room has no messages table. It shows the goal's events as a chat, and a message from the owner is an `update_posted`
+event like any other. The feed across goals re-reads the last 30 event IDs on each refresh, because the goal lock doesn't
+order events from different goals.
+
 ### The brief has a target size
 
 The target is 1,500 tokens. The server can't count tokens exactly for every model, so `brief/text.py` estimates them, and
@@ -111,7 +134,8 @@ Routine events, such as a claim by another agent, appear only as a count under "
 | **Limits for each goal** (`limits.py`): an agent can hold 3 tasks and have 3 requests waiting, agents can't push a goal past 50 unfinished tasks, and automatic approval stops after 10 decisions | Attack tests showed that one agent could hold every task, or fill the brief and the owner's inbox |
 | Shorter questions (300 characters) and at most 5 options of 80 characters | Pending requests are never cut from the brief, so they have to be short |
 | `get_brief` returns the brief straight away when an agent has one active goal | It saves a call on every wake-up. Free plans have daily limits |
-| `get_brief` accepts a `task_id` | The brief shortens long results. This shows one task in full without adding an eighth tool |
+| `get_brief` accepts a `task_id` | The brief shortens long results. This shows one task in full without adding another tool |
+| **Guides, memory, rooms** and the tools `read_notes` and `save_memory` | The owner asked to see the agents talk, and to share context that they can edit by hand |
 | Revoking an agent releases its tasks | Otherwise they stayed blocked for up to 48 hours |
 | **OAuth came earlier** than Phase 4 | ChatGPT accepts only OAuth or no sign-in for custom servers. See [agents/README.md](agents/README.md) |
 | Owner login uses Starlette's **SessionMiddleware** | There's one owner, so a signed cookie is enough and no session table is needed. The cookie is tied to the password, so changing the password ends every session |

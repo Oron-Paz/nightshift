@@ -1,4 +1,5 @@
 const EDITABLE = "input:not([type=hidden]), textarea, select";
+const NEAR_BOTTOM = 40;
 
 function isBusy(section) {
   if (section.querySelector("[data-unsaved]")) return true;
@@ -15,13 +16,59 @@ function keepOpen(section, incoming) {
 
 function showLocalTimes(root) {
   for (const time of root.querySelectorAll("time[data-local]")) {
-    const options = { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
+    const options = { hour: "numeric", minute: "2-digit" };
     const date = new Date(time.dateTime);
-    if (date.getFullYear() !== new Date().getFullYear()) options.year = "numeric";
+    if (time.dataset.local !== "time") {
+      Object.assign(options, { month: "short", day: "numeric" });
+      if (date.getFullYear() !== new Date().getFullYear()) options.year = "numeric";
+    }
     time.title = time.textContent;
     time.textContent = date.toLocaleString(undefined, options);
     time.removeAttribute("data-local");
   }
+}
+
+function separateDays(list) {
+  let current = "";
+  for (const item of list.querySelectorAll("li[data-at]")) {
+    const day = new Date(item.dataset.at).toLocaleDateString(undefined, {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+    });
+    const above = item.previousElementSibling;
+    let heading = above?.classList.contains("day") ? above : null;
+    if (day === current) {
+      heading?.remove();
+      continue;
+    }
+    if (!heading) {
+      heading = document.createElement("li");
+      heading.className = "day";
+      item.before(heading);
+    }
+    if (heading.textContent !== day) heading.textContent = day;
+    current = day;
+  }
+}
+
+function addMessages(list, incoming) {
+  const messages = [...incoming.children].filter((message) => !document.getElementById(message.id));
+  if (!messages.length) return;
+  const scroller = list.closest(".chat-scroll");
+  const height = scroller.scrollHeight;
+  const wasReading = scroller.scrollTop < -NEAR_BOTTOM;
+  showLocalTimes(incoming);
+  list.append(...messages);
+  separateDays(list);
+  if (wasReading) scroller.scrollTop -= scroller.scrollHeight - height;
+}
+
+function keepDraft(field) {
+  const key = `draft:${location.pathname}`;
+  if (!field.value) field.value = sessionStorage.getItem(key) ?? "";
+  field.addEventListener("input", () => sessionStorage.setItem(key, field.value));
+  field.form.addEventListener("submit", () => sessionStorage.removeItem(key));
 }
 
 function showCopyButtons(root) {
@@ -63,6 +110,11 @@ async function copy(button) {
 
 document.addEventListener("htmx:oobBeforeSwap", (event) => {
   const { target, fragment } = event.detail;
+  if (target.id === "messages") {
+    event.detail.shouldSwap = false;
+    addMessages(target, fragment);
+    return;
+  }
   const unchanged = target.id === "announcer" && target.textContent.trim() === fragment.textContent.trim();
   if (unchanged || isBusy(target)) {
     event.detail.shouldSwap = false;
@@ -72,11 +124,20 @@ document.addEventListener("htmx:oobBeforeSwap", (event) => {
   showLocalTimes(fragment);
 });
 
+document.addEventListener("htmx:load", (event) => {
+  const list = event.detail.elt.closest?.("#messages");
+  if (!list) return;
+  showLocalTimes(list);
+  separateDays(list);
+});
+
 document.addEventListener("click", (event) => {
   const button = event.target.closest("[data-copy]");
   if (button) copy(button);
 });
 
 showLocalTimes(document);
+document.querySelectorAll("#messages").forEach(separateDays);
+document.querySelectorAll("[data-draft]").forEach(keepDraft);
 showCopyButtons(document);
 useLocalDeadline();

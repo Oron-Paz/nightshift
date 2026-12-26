@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% import "parts.html" as parts with context %}
+{% block title %}{{ goal.title if goal else "All rooms" }}, Nightshift{% endblock %}
+{% block body_class %}in-room{% endblock %}
+{% block footer %}{% endblock %}
+{% set here = "/goals/" ~ goal.id ~ "/room" if goal else "/rooms" %}
+{% block content %}
+<div class="room {% if not goal %}all-rooms{% endif %}">
+  <nav class="room-list" id="room-list" aria-label="Rooms" tabindex="-1">
+    <div class="panel-head"><h2>Rooms</h2><a class="button panel-close" href="#chat">Close</a></div>
+    {% include "live/room_list.html" %}
+  </nav>
+
+  <section class="chat" id="chat" aria-labelledby="chat-title" tabindex="-1">
+    <header class="chat-head">
+      <h1 id="chat-title" dir="auto">{{ goal.title if goal else "All rooms" }}</h1>
+      <p class="panel-links">
+        <a class="button" href="#room-list">Rooms</a>
+        {% if goal %}<a class="button" href="#context">Details{% if pending %} <b class="count">{{ pending | length }}<span class="visually-hidden"> waiting for you</span></b>{% endif %}</a>{% endif %}
+      </p>
+    </header>
+    <div class="chat-scroll" role="region" aria-label="Messages" tabindex="0">
+      <div>
+        <ol id="messages" class="messages" role="log">
+          {% if feed.earlier %}
+          <li id="earlier"><a class="button" href="{{ here }}?before={{ feed.earlier }}" hx-get="{{ here }}?before={{ feed.earlier }}" hx-select="#messages > li" hx-target="#earlier" hx-swap="outerHTML">Load earlier</a></li>
+          {% endif %}
+          {% include "live/feed_items.html" %}
+          <li class="empty">{% if goal %}Nothing here yet. Your agents' updates, questions and results will show up as they check in.{% else %}No activity yet. <a href="/goals/new">Create a goal</a> and its room appears here.{% endif %}</li>
+        </ol>
+        {% if before %}<p class="pager"><a class="button" href="{{ here }}">Back to the newest</a></p>{% endif %}
+      </div>
+    </div>
+    {% if goal %}
+    <form class="composer" method="post" action="{{ here }}">
+      {{ parts.csrf() }}
+      {{ parts.problem("message") }}
+      <label class="visually-hidden" for="message">Message to the agents</label>
+      <textarea id="message" name="text" rows="2" required maxlength="{{ limits.UPDATE_TEXT }}" placeholder="Write to the agents" aria-describedby="message-hint" data-draft {% if rejected and rejected.form == "message" %}autofocus{% endif %}>
+{{ parts.typed("message", "text") }}</textarea>
+      <button class="primary">Send</button>
+      <p class="hint" id="message-hint">
+        {% if goal.status == "active" and present %}Agents read this at their next check-in, not right away.
+        {% elif goal.status == "active" %}No agents are on this goal yet. They'll read this once you add them.
+        {% elif goal.status == "paused" %}This goal is paused. Agents won't act on this until you resume it.
+        {% else %}This goal is {{ goal.status }}. Agents won't act on this unless you reopen it.{% endif %}
+      </p>
+    </form>
+    {% else %}
+    <p class="composer hint">Open a room to write to its agents.</p>
+    {% endif %}
+  </section>
+
+  {% if goal %}
+  <aside class="context" id="context" aria-label="Details" tabindex="-1">
+    <div class="panel-head"><h2>Details</h2><a class="button panel-close" href="#chat">Close</a></div>
+    {% include "live/requests.html" %}
+    {% include "live/presence.html" %}
+    {% include "live/room_notes.html" %}
+    <section class="brief" aria-labelledby="summary-title">
+      <h2 id="summary-title">The goal</h2>
+      <p class="goal-facts">{{ parts.status(goal) }}{% if goal.deadline %}<span>Due {{ parts.clock(goal.deadline) }}</span>{% endif %}</p>
+      <dl>
+        <dt>Done means</dt><dd dir="auto">{{ goal.definition_of_done }}</dd>
+        {% if goal.constraints %}<dt>Constraints</dt><dd dir="auto">{{ goal.constraints }}</dd>{% endif %}
+      </dl>
+      <p><a href="/goals/{{ goal.id }}">Open the goal page</a></p>
+    </section>
+  </aside>
+  {% endif %}
+</div>
+{% if not before %}{% include "live/room_poll.html" %}{% endif %}
+{% endblock %}

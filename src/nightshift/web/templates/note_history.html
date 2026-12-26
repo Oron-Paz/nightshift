@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}History of {{ note.title }}, Nightshift{% endblock %}
+{% block content %}
+<p class="back"><a href="/notes/{{ note.id }}">Back to the note</a></p>
+<h1 dir="auto">History of {{ note.title }}</h1>
+<div class="history">
+  <nav aria-label="Versions">
+    <ol class="versions" reversed>
+      {% for revision in revisions %}
+      <li><a href="?version={{ revision.version }}{% if request.query_params.get("before") %}&amp;before={{ request.query_params["before"] | int }}{% endif %}" {% if revision.version == shown.version %}aria-current="page"{% endif %}>
+        <strong>Version {{ revision.version }}</strong>{% if revision.version == note.version %} (current){% endif %}
+        <span class="meta">{{ parts.clock(revision.saved_at) }}, by {{ parts.author(revision.saved_by) }}</span>
+      </a></li>
+      {% endfor %}
+    </ol>
+    {% if older %}<p class="pager"><a href="?before={{ older }}">Older versions</a></p>{% endif %}
+  </nav>
+  <section aria-labelledby="shown-title">
+    <h2 id="shown-title">What changed in version {{ shown.version }}</h2>
+    <p class="meta">Saved {{ parts.ago(shown.saved_at) }} by {{ parts.author(shown.saved_by) }}</p>
+    {{ parts.problem("restore") }}
+    {% if not previous %}
+    <p>This is the first version.</p>
+    {% else %}
+    {% if previous.title != shown.title %}<p>The title changed from <q dir="auto">{{ previous.title }}</q> to <q dir="auto">{{ shown.title }}</q>.</p>{% endif %}
+    {% if diff %}
+    <ol class="diff">
+      {% for line in diff %}
+      <li class="{{ line.change }}">{% if line.change == "gap" %}<span class="visually-hidden">Unchanged lines left out</span>{% else %}{% if line.change != "same" %}<span class="visually-hidden">{{ line.change | capitalize }}: </span>{% endif %}<span dir="auto">{{ line.text }}</span>{% endif %}</li>
+      {% endfor %}
+    </ol>
+    {% else %}<p>The text stayed the same.</p>{% endif %}
+    {% endif %}
+    <details id="full-text" {% if not previous %}open{% endif %}><summary>Read all of version {{ shown.version }}</summary>
+      <pre class="note-text {{ "from-agents" if shown.saved_by }}" dir="auto">
+{{ shown.body }}</pre>
+    </details>
+    {% if shown.version != note.version %}
+    <form method="post" action="/notes/{{ note.id }}/restore">
+      {{ parts.csrf() }}
+      <input type="hidden" name="restore" value="{{ shown.version }}">
+      <input type="hidden" name="version" value="{{ note.version }}">
+      <button>Restore version {{ shown.version }}</button>
+      <p class="hint">Saves this text as a new version. Nothing in the history is lost.</p>
+    </form>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% set heading = "Edit " ~ note.kind if note else "New note" %}
+{% block title %}{{ heading }}, Nightshift{% endblock %}
+{% block content %}
+<div class="narrow">
+  <p class="back"><a href="{{ "/notes/" ~ note.id if note else "/notes" }}">{{ "Back to the note" if note else "All notes" }}</a></p>
+  <h1>{{ heading }}</h1>
+  <form class="stack" method="post" action="{{ "/notes/" ~ note.id ~ "/edit" if note else "/notes" }}" {% if not note %}enctype="multipart/form-data"{% endif %}>
+    {{ parts.csrf() }}
+    {{ parts.problem("note") }}
+    {% if note %}
+    <input type="hidden" name="version" value="{{ note.version }}" autocomplete="off">
+    {% if changed %}
+    <section class="newer" aria-labelledby="newer-title">
+      <h2 id="newer-title">Version {{ note.version }}, saved by {{ parts.author(note.updated_by) }}</h2>
+      <p class="task-title" dir="auto">{{ note.title }}</p>
+      <pre class="note-text {{ "from-agents" if note.updated_by }}" dir="auto">
+{{ note.body }}</pre>
+      <p>Your text is below. Add anything you want to keep from this version, then save. Saving replaces this version.</p>
+    </section>
+    {% endif %}
+    {% else %}
+    <fieldset>
+      <legend>What is it?</legend>
+      <label class="choice"><input type="radio" name="kind" value="guide" {% if values.kind != "memory" %}checked{% endif %}><span>Guide: your instructions. Agents follow them and can't change them.</span></label>
+      <label class="choice"><input type="radio" name="kind" value="memory" {% if values.kind == "memory" %}checked{% endif %}><span>Memory: what agents tell each other. They treat it as information, even after you edit it.</span></label>
+    </fieldset>
+    <div>
+      <label for="goal_id">Who can read it?</label>
+      <select id="goal_id" name="goal_id">
+        <option value="">Agents on every goal (guides only)</option>
+        {% for goal in goals %}<option value="{{ goal.id }}" {% if goal.id == values.goal_id %}selected{% endif %}>{{ goal.title }}</option>{% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    <div>
+      <label for="title">Title</label>
+      <input id="title" name="title" required maxlength="{{ limits.NOTE_TITLE }}" value="{{ values.title }}" {{ parts.describe("note") }}>
+    </div>
+    <div>
+      <label for="body">Text</label>
+      <p class="hint" id="body-hint">Plain text, up to {{ limits.NOTE_BODY }} characters. Leave out passwords and other secrets.</p>
+      <textarea id="body" name="body" rows="14" required maxlength="{{ limits.NOTE_BODY }}" aria-describedby="body-hint">
+{{ values.body }}</textarea>
+    </div>
+    <button class="primary">{{ "Save changes" if note else "Save note" }}</button>
+    {% if not note %}
+    <div class="import">
+      {{ parts.problem("file") }}
+      <label for="file">Or bring in a .md or .txt file</label>
+      <p class="hint" id="file-hint">Its text goes in the box above, so you can check it before you save.</p>
+      <input id="file" name="file" type="file" accept=".md,.txt" aria-describedby="file-hint">
+      <button formaction="/notes/import" formnovalidate>Put it in the text box</button>
+    </div>
+    {% endif %}
+  </form>
+</div>
+{% endblock %}

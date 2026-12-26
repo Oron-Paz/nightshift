@@ -18,11 +18,25 @@ GOAL_FIELDS = {
 }
 
 
+MESSAGES = {
+    EventType.UPDATE_POSTED,
+    EventType.TASK_DONE,
+    EventType.DECISION_PROPOSED,
+    EventType.DECISION_APPROVED,
+    EventType.DECISION_REJECTED,
+    EventType.QUESTION_ASKED,
+    EventType.QUESTION_ANSWERED,
+}
+REQUESTS = {EventType.DECISION_PROPOSED, EventType.QUESTION_ASKED}
+
+
 @dataclass(frozen=True)
 class Entry:
     """One event as a sentence: actor, before, subject, after. The body holds any longer text."""
 
     id: int
+    goal_id: UUID
+    type: str
     at: datetime
     actor: str
     by_agent: bool
@@ -30,6 +44,19 @@ class Entry:
     subject: str = ""
     after: str = ""
     body: str = ""
+
+    @property
+    def is_message(self) -> bool:
+        gave_a_reason = self.type == EventType.TASK_RELEASED and bool(self.body)
+        return self.actor != SYSTEM and (self.type in MESSAGES or gave_a_reason)
+
+    @property
+    def is_request(self) -> bool:
+        return self.type in REQUESTS
+
+    @property
+    def is_plain(self) -> bool:
+        return self.type == EventType.UPDATE_POSTED and not self.subject
 
 
 @dataclass(frozen=True)
@@ -74,7 +101,15 @@ def _entry(event: Event, names: Mapping[UUID, str]) -> Entry:
         actor = names.get(event.actor_id, "A removed agent")
     sentence = _sentence(event.type, event.payload)
     by_agent = event.actor_type == ActorType.AGENT
-    return Entry(id=event.id, at=event.created_at, actor=actor, by_agent=by_agent, **sentence)
+    return Entry(
+        id=event.id,
+        goal_id=event.goal_id,
+        type=event.type,
+        at=event.created_at,
+        actor=actor,
+        by_agent=by_agent,
+        **sentence,
+    )
 
 
 def _sentence(type: str, payload: dict[str, Any]) -> dict[str, str]:
@@ -124,6 +159,12 @@ def _sentence(type: str, payload: dict[str, Any]) -> dict[str, str]:
             return {"before": "asked you", "subject": question}
         case EventType.QUESTION_ANSWERED:
             return {"before": "answered", "subject": question, "body": payload["answer"]}
+        case EventType.NOTE_CREATED:
+            return {"before": f"added the {payload['kind']}", "subject": payload["note_title"]}
+        case EventType.NOTE_EDITED:
+            return {"before": f"changed the {payload['kind']}", "subject": payload["note_title"]}
+        case EventType.NOTE_DELETED:
+            return {"before": f"deleted the {payload['kind']}", "subject": payload["note_title"]}
         case _:
             return {"before": type.replace("_", " ")}
 

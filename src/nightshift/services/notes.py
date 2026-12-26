@@ -43,12 +43,18 @@ def get_for_agent(session: Session, agent: Agent, goal_id: UUID, note_id: UUID) 
     return note
 
 
-def revisions(session: Session, note_id: UUID) -> list[NoteRevision]:
-    return list(
-        session.scalars(
-            select(NoteRevision).where(NoteRevision.note_id == note_id).order_by(NoteRevision.version.desc())
-        )
-    )
+def revisions(session: Session, note_id: UUID, *, before: int | None = None, limit: int = 50) -> list[NoteRevision]:
+    query = select(NoteRevision).where(NoteRevision.note_id == note_id)
+    if before is not None:
+        query = query.where(NoteRevision.version < before)
+    return list(session.scalars(query.order_by(NoteRevision.version.desc()).limit(limit)))
+
+
+def revision(session: Session, note_id: UUID, version: int) -> NoteRevision:
+    found = session.get(NoteRevision, (note_id, version))
+    if found is None:
+        raise NotFound("No such version.")
+    return found
 
 
 def create(session: Session, kind: NoteKind, title: str, body: str, *, goal_id: UUID | None, now: datetime) -> Note:

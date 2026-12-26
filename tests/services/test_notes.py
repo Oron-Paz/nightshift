@@ -23,6 +23,11 @@ def test_agents_share_memory_and_every_version_is_kept(database, clock, team):
             (2, grok.id),
             (1, muse.id),
         ]
+        assert [old.version for old in notes.revisions(session, note.id, limit=1)] == [2]
+        assert [old.version for old in notes.revisions(session, note.id, before=2)] == [1]
+        assert notes.revision(session, note.id, 1).body == "Hostel A is full"
+        with pytest.raises(NotFound):
+            notes.revision(session, note.id, 3)
         types = [event.type for event in events.timeline(session, goal.id, limit=2)]
     assert types == [EventType.NOTE_EDITED, EventType.NOTE_CREATED]
 

@@ -1,0 +1,1 @@
+<div id="room-poll" hx-get="{{ "/goals/" ~ goal.id ~ "/room" if goal else "/rooms" }}/live?after={{ feed.latest }}" hx-trigger="every 10s" hx-swap="none" {% if oob %}hx-swap-oob="true"{% endif %}></div>

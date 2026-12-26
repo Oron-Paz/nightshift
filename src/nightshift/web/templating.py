@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +37,8 @@ def relative_time(value: datetime, now: datetime) -> str:
 
 
 templates.env.filters["utc"] = format_time
+templates.env.filters["utc_time"] = lambda value: value.astimezone(UTC).strftime("%H:%M UTC")
+templates.env.filters["utc_day"] = lambda value: value.astimezone(UTC).strftime("%A %-d %B")
 templates.env.filters["relative_to"] = relative_time
 templates.env.globals["limits"] = limits
 

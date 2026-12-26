@@ -10,9 +10,10 @@ from nightshift.models import Approval
 from nightshift.services import agents, approvals, goals
 from nightshift.web.forms import FormText, Rejected, redirect, rejected
 from nightshift.web.goal_pages import goal_page
+from nightshift.web.room_pages import room_page
 from nightshift.web.templating import render_page
 
-Back = Annotated[Literal["goal", "inbox"], Form()]
+Back = Annotated[Literal["goal", "inbox", "room"], Form()]
 
 
 def add_routes(router: APIRouter, context: AppContext) -> None:
@@ -39,12 +40,14 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
     def refuse(request: Request, approval_id: UUID, back: str, problem: Rejected) -> Response:
         with context.database.transaction() as session:
             approval = session.get(Approval, approval_id)
-            if back == "goal" and approval:
-                return goal_page(context, request, session, approval.goal_id, rejected=problem)
+            if approval and back != "inbox":
+                show = room_page if back == "room" else goal_page
+                return show(context, request, session, approval.goal_id, rejected=problem)
             return inbox_page(request, session, rejected=problem)
 
     def finished(request: Request, approval: Approval, back: str, notice: str) -> Response:
-        return redirect(request, "/inbox" if back == "inbox" else f"/goals/{approval.goal_id}", notice)
+        goal = f"/goals/{approval.goal_id}"
+        return redirect(request, {"inbox": "/inbox", "goal": goal, "room": f"{goal}/room#chat"}[back], notice)
 
     @router.get("/inbox")
     def show_inbox(request: Request) -> Response:

@@ -1,0 +1,16 @@
+{% import "parts.html" as parts with context %}
+<section id="presence" aria-labelledby="presence-title" {% if oob %}hx-swap-oob="true"{% endif %}>
+  <h2 id="presence-title">Who's here</h2>
+  {% if present %}
+  <ul class="plain">
+    {% for person in present %}
+    <li>
+      <p><bdi class="actor">{{ person.agent.name }}</bdi> <span class="meta">{% if person.agent.revoked_at %}revoked{% elif person.agent.last_seen_at %}seen {{ parts.ago(person.agent.last_seen_at) }}{% else %}hasn't connected yet{% endif %}</span></p>
+      {% for task in person.working_on %}<p class="holder">Working on <q dir="auto">{{ task.title }}</q></p>{% endfor %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">No agents yet. <a href="/goals/{{ goal.id }}#members">Add one</a> to get started.</p>
+  {% endif %}
+</section>

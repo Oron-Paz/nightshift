@@ -8,11 +8,12 @@ from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from nightshift.context import AppContext
-from nightshift.services import agents, approvals, goals, tasks, updates
+from nightshift.services import agents, approvals, goals, notes, tasks, updates
 from nightshift.web.routes import create_router
 from nightshift.web.security import SecurityHeaders, allow_form_redirect
 
 PUBLIC = {("GET", "/login"), ("POST", "/login"), ("POST", "/logout")}
+FIELDS = {"status": "paused", "verdict": "approve", "agent_id": str(uuid4()), "version": 1, "restore": 1}
 XSS = "<script>alert(1)</script>\"><img src=x onerror=alert(1)> https://evil.example '"
 
 
@@ -32,25 +33,24 @@ def web_routes(router) -> set[tuple[str, str]]:
 @pytest.fixture
 def routes(settings, database, clock) -> set[tuple[str, str]]:
     found = web_routes(create_router(AppContext(settings=settings, database=database, clock=clock)))
-    assert len(found) > 20
+    assert len(found) > 35
     return found
 
 
 def test_every_private_route_needs_the_owner(browser, routes):
     browser.get("/login")
+    data = {**FIELDS, "csrf_token": browser.token}
     for method, path in routes - PUBLIC:
-        data = {"csrf_token": browser.token, "status": "paused", "verdict": "approve", "agent_id": str(uuid4())}
         response = browser.client.request(method, path, data=data if method == "POST" else None, follow_redirects=False)
         assert response.status_code == 303, (method, path)
         assert response.headers["location"].startswith("/login?next="), (method, path)
 
 
 def test_every_post_needs_a_csrf_token(owner, routes):
-    data = {"status": "paused", "verdict": "approve", "agent_id": str(uuid4()), "password": "x"}
     for token in ({}, {"csrf_token": "wrong"}):
         for method, path in routes:
             if method == "POST":
-                response = owner.client.post(path, data={**data, **token}, follow_redirects=False)
+                response = owner.client.post(path, data={**FIELDS, **token}, follow_redirects=False)
                 assert response.status_code == 403, path
                 assert "This page is out of date" in response.text
 
@@ -73,9 +73,14 @@ def test_agent_text_is_escaped_everywhere(owner, database, clock):
         approval = next(a for a in approvals.list_pending(session) if a.decision_id == resolved.id)
         approvals.resolve_decision(session, approval.id, approve=True, note=XSS, now=clock())
 
-    for path in ("/", "/inbox", "/inbox/live", "/agents", *(f"/goals/{goal.id}{x}" for x in ("", "/live", "/edit"))):
+        note = notes.remember(session, agent, goal.id, XSS[:80], f"kept\n{XSS}", now=clock())
+        notes.remember(session, agent, goal.id, XSS[1:80], f"kept\nnew {XSS}", note_id=note.id, version=1, now=clock())
+
+    goal_pages = [f"/goals/{goal.id}{page}" for page in ("", "/live", "/edit", "/room", "/room/live")]
+    note_pages = [f"/notes/{note.id}{page}" for page in ("", "/edit", "/history", "/history?version=1")]
+    for path in ("/", "/inbox", "/inbox/live", "/agents", "/rooms", "/rooms/live", "/notes", *goal_pages, *note_pages):
         page = owner.get(path).text
-        assert "&lt;script&gt;" in page, path
+        assert "script&gt;alert(1)&lt;/script&gt;" in page, path
         assert "<script>alert" not in page, path
         assert "<img src=x" not in page, path
         assert 'href="https://evil' not in page, path
@@ -149,4 +154,4 @@ def test_unsafe_consent_targets_are_refused(secured, url):
 
 def test_huge_forms_are_refused(owner, make_goal):
     for path in ("/login", "/goals", f"/goals/{make_goal().id}/tasks"):
-        assert owner.post(path, {"title": "x" * 70_000}).status_code == 413
+        assert owner.post(path, {"title": "x" * 140_000}).status_code == 413

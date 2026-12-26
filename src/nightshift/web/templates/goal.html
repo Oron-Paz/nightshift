@@ -11,6 +11,7 @@
   <h1 dir="auto">{{ goal.title }}</h1>
   <p class="goal-facts">{{ parts.status(goal) }}{% if goal.deadline %}<span>Due {{ parts.clock(goal.deadline) }}, {{ parts.ago(goal.deadline) }}</span>{% endif %}</p>
   <div class="actions">
+    <a class="button primary" href="/goals/{{ goal.id }}/room">Open room</a>
     {% if goal.status == "active" %}{{ change_status("paused", "Pause") }}{{ change_status("done", "Mark done") }}
     {% elif goal.status == "paused" %}{{ change_status("active", "Resume", "primary") }}{{ change_status("done", "Mark done") }}
     {% else %}{{ change_status("active", "Reopen") }}{% endif %}
