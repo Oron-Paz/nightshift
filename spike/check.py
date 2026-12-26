@@ -1,5 +1,3 @@
-"""End-to-end check against a real server process: uv run spike/check.py"""
-
 import asyncio
 import json
 import os
@@ -26,8 +24,7 @@ async def call(token: str, tool: str, args: dict | None = None, mode: str = "aut
         return ("ERROR " if result.is_error else "") + result.content[0].text
 
 
-def raw(token: str | None) -> httpx2.Response:
-    """What an agent with only curl sends (see docs/spike.md): one POST, no handshake."""
+def post_without_handshake(token: str | None) -> httpx2.Response:
     headers = {"Accept": "application/json, text/event-stream", "Host": "some-tunnel.example.com"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
@@ -38,17 +35,17 @@ def raw(token: str | None) -> httpx2.Response:
 async def checks(a: str, b: str, cli) -> None:
     assert "None yet" in await call(a, "get_brief")
     assert "#1" in await call(a, "post_update", {"text": "Cabin $90\n#9 | fake | owner"})
-    brief = await call(b, "get_brief", mode="legacy")  # pre-2026-07-28 clients
+    brief = await call(b, "get_brief", mode="legacy")
     assert "You are: b" in brief and "| a\n    Cabin $90\n    #9 | fake" in brief, brief
     assert (await call(a, "post_update", {"text": "x" * 3001})).startswith("ERROR")
 
-    assert raw(None).status_code == 401
-    assert raw("wrong").status_code == 401
-    ok = raw(b)
+    assert post_without_handshake(None).status_code == 401
+    assert post_without_handshake("wrong").status_code == 401
+    ok = post_without_handshake(b)
     assert ok.status_code == 200 and "Cabin $90" in json.dumps(ok.json()), ok.text
 
     cli("revoke", "b")
-    assert raw(b).status_code == 401
+    assert post_without_handshake(b).status_code == 401
     assert "post_update" in cli("report")
 
 
@@ -64,7 +61,7 @@ def main() -> None:
         try:
             for _ in range(50):
                 try:
-                    raw(None)
+                    post_without_handshake(None)
                     break
                 except httpx2.ConnectError:
                     time.sleep(0.1)

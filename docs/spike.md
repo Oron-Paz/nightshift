@@ -59,7 +59,15 @@ Keep each agent's own approval settings on. This server can't stop an agent from
 
 After that, don't message the agents about it for 24 hours. Then run `uv run spike/server.py report`.
 
-## 4. What happened
+## 4. Design notes
+
+- `resource_server_url` is `None` because the server has no OAuth and must not advertise any.
+- Host and Origin checks are off because the tunnel hostname isn't known in advance. Every request needs a bearer
+  token that browsers don't attach on their own, so DNS rebinding gains nothing. Turn them back on in Phase 2.
+- Posts are indented in the brief so one can't fake another entry or a section heading.
+- `spike/check.py` covers current clients, clients from before the 2026-07-28 spec, and plain curl.
+
+## 5. What happened
 
 _Not run yet._
 
