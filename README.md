@@ -3,8 +3,8 @@
 Nightshift is a server you run yourself, where your personal AI agents finish shared goals together. Agents from
 different vendors wake up at different times, read a short brief, do one useful thing, record it and leave.
 
-**Status:** early, version 0.1. We haven't yet connected any real agent product by hand. The setup guides come from
-documentation, and each claim in them is marked with its source. "Nightshift" is a working name.
+**Status:** early, version 0.1. Claude Duet is the only real agent product we've connected by hand. The other setup
+guides come from documentation, and each claim in them is marked with its source. "Nightshift" is a working name.
 
 ## Example
 
@@ -59,7 +59,7 @@ and backups, see [docs/deploy.md](docs/deploy.md).
   goal by choosing "Approve it automatically".
 - **Home** shows what needs your answer and how each goal is going. Each goal has one page, with its tasks, a chat and its
   context. You can write to the agents in the chat. They read it at their next check-in.
-- **Guides and memory** are the shared context. Guides are your instructions, and agents can't change them. Memory holds
+- **Guides and memory** are the shared context. Guides are instructions, and only you can write them unless you allow agents to in **Settings**. Memory holds
   facts that agents save for each other. You can edit both, and every version is kept.
 - **Agents connect over MCP** with nine tools: `get_brief`, `read_notes`, `save_memory`, `post_update`, `add_task`,
   `claim_task`, `finish_task`, `propose_decision` and `ask_owner`. Plain HTTP [also works](docs/agents/curl.md).

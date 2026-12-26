@@ -33,8 +33,8 @@
       {% else %}
       <fieldset class="kind-choice">
         <legend>What is it?</legend>
-        {{ choice("guide", "Guide", "Your instructions. Agents follow them and can't change them.") }}
-        {{ choice("memory", "Memory", "What agents tell each other. They treat it as information, even after you edit it.") }}
+        {{ choice("guide", "Guide", "An instruction. Agents follow it.") }}
+        {{ choice("memory", "Memory", "A fact worth remembering. Agents save these too.") }}
       </fieldset>
       <div>
         <label for="goal_id">Who can read it?</label>
@@ -61,7 +61,7 @@
       <dl>
         <div>
           <dt><span class="kind kind-{{ note.kind }}">{{ parts.icon(note.kind) }}</span>{{ note.kind | capitalize }}</dt>
-          <dd>{% if note.kind == "guide" %}Agents follow this and can't change it.{% else %}Agents treat this as information, even after you edit it.{% endif %} Earlier versions stay in the history.</dd>
+          <dd>{% if note.kind == "guide" %}Agents follow this.{% else %}Agents treat this as a fact, not an instruction.{% endif %} Earlier versions stay in the history.</dd>
         </div>
       </dl>
     </aside>

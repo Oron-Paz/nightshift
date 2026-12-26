@@ -1,6 +1,8 @@
 import re
 from pathlib import Path
 
+import pytest
+
 from nightshift.services import agents, goals, updates
 from nightshift.web.connecting import standing_instruction
 
@@ -24,10 +26,12 @@ def test_token_is_shown_once_and_never_cached(owner, database, clock):
         assert agent and agent.name == "Muse"
 
 
-def test_chatgpt_signs_in_without_a_token(owner):
-    page = owner.post("/agents", {"name": "Dots", "kind": "ChatGPT dots"}).text
+@pytest.mark.parametrize("kind", ["ChatGPT dots", "Claude Duet"])
+def test_agents_that_sign_in_never_mention_a_token(owner, kind):
+    page = owner.post("/agents", {"name": "Helper", "kind": kind}).text
     assert "OAuth" in page
     assert "ns_" not in page
+    assert "token" not in page.replace("csrf_token", "").lower()
 
 
 def test_rotating_replaces_the_token(owner, database, clock, make_agent):

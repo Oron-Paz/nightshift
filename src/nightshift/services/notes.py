@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from nightshift import limits
 from nightshift.errors import Conflict, Invalid, NotFound
 from nightshift.models import Agent, EventType, Note, NoteKind, NoteRevision
-from nightshift.services import access, events, validation
+from nightshift.services import access, events, preferences, validation
 
 NOTE_NOT_FOUND = "No such note. Call read_notes with only a goal_id to list the notes you can read."
 
@@ -84,21 +84,31 @@ def remember(
     title: str,
     body: str,
     *,
+    kind: NoteKind = NoteKind.MEMORY,
     note_id: UUID | None = None,
     version: int | None = None,
     now: datetime,
 ) -> Note:
     access.lock_for_agent_write(session, agent, goal_id)
     if note_id is None:
-        return _create(session, NoteKind.MEMORY, title, body, goal_id=goal_id, agent=agent, now=now)
+        if kind == NoteKind.GUIDE:
+            _check_may_write_guides(session)
+        return _create(session, kind, title, body, goal_id=goal_id, agent=agent, now=now)
     note = session.get(Note, note_id, populate_existing=True)
     if note is None or note.deleted_at or note.goal_id not in (None, goal_id):
         raise NotFound(NOTE_NOT_FOUND)
-    if note.kind != NoteKind.MEMORY:
-        raise Conflict("That's a guide, and only the owner can change guides. Use ask_owner to suggest a change.")
+    if note.kind == NoteKind.GUIDE:
+        _check_may_write_guides(session)
+        if note.goal_id is None:
+            raise Conflict("That guide reaches every goal, so only the owner can change it. Use ask_owner instead.")
     if version is None:
         raise Invalid("Include the version you read, so you don't overwrite someone else's change.")
     return _edit(session, note, title, body, version=version, agent=agent, now=now)
+
+
+def _check_may_write_guides(session: Session) -> None:
+    if not preferences.get(session).agents_write_guides:
+        raise Conflict("Only the owner can write guides here. Save it as memory, or use ask_owner to suggest it.")
 
 
 def _create(

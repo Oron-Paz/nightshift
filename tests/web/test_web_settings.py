@@ -10,6 +10,7 @@ SETTINGS = {
     "decision_policy": "auto",
     "requests_per_agent": "1",
     "tasks_per_agent": "1",
+    "agents_write_guides": "true",
 }
 
 

@@ -133,6 +133,28 @@
   font-weight: 500;
 }
 
+.setup-steps li > .copyable {
+  margin-top: 0;
+}
+
+.setup-steps li > .hint {
+  display: block;
+}
+
+.way {
+  display: block;
+  margin-block: 0.4rem 0.6rem;
+}
+
+.way b {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--round-small);
+  background: var(--page);
+  font-weight: 500;
+}
+
 .panel > .hint {
   margin-top: 1rem;
 }

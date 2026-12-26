@@ -79,4 +79,4 @@ def test_reject_a_decision_with_a_note(owner, database, clock, make_agent, make_
         f"/approvals/{approval.id}/decision", {"verdict": "reject", "note": "Too dear.", "back": "goal"}
     ).text
     assert "Decision rejected." in page
-    assert "Too dear." in page
+    assert "Too dear." in owner.get(f"/goals/{goal.id}/chat").text

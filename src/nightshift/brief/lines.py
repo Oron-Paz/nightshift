@@ -92,7 +92,8 @@ class Lines:
                 return f"{who} answered {quote(payload['question'], self._limit(POINTER_CHARS))}"
             case EventType.NOTE_CREATED | EventType.NOTE_EDITED | EventType.NOTE_DELETED:
                 verb = {EventType.NOTE_CREATED: "added", EventType.NOTE_EDITED: "changed"}.get(event.type, "deleted")
-                show = quote_owner if payload["kind"] == NoteKind.GUIDE else quote
+                by_owner = event.actor_id is None and event.type != EventType.NOTE_DELETED
+                show = quote_owner if payload["kind"] == NoteKind.GUIDE and by_owner else quote
                 return f"{who} {verb} the {payload['kind']} {show(payload['note_title'])}"
             case EventType.GOAL_UPDATED:
                 return f"{who} changed the goal's {', '.join(sorted(payload)).replace('_', ' ')}"
@@ -102,7 +103,7 @@ class Lines:
                 return f"{who}: {event.type.replace('_', ' ')}"
 
     def note(self, note: Note) -> str:
-        show = quote_owner if note.kind == NoteKind.GUIDE else quote
+        show = quote_owner if note.kind == NoteKind.GUIDE and not note.updated_by else quote
         when = ago(note.updated_at, self.state.now)
         return f"{note.kind.capitalize()} {show(note.title)} (note_id: {note.id}, updated {when})"
 

@@ -1,6 +1,6 @@
 # Connecting agents
 
-**No agent on this page has been tested by hand with Nightshift yet.** The steps come from documentation and
+**Only Claude Duet has been tested by hand with Nightshift.** The other steps come from documentation and
 third-party reports, read on 26 December 2026. These products change often. Only the commands in [curl.md](curl.md)
 have been run against a Nightshift server.
 

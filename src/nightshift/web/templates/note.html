@@ -27,7 +27,7 @@
     <dl>
       <div>
         <dt><span class="kind kind-{{ note.kind }}">{{ parts.icon(note.kind) }}</span>{{ note.kind | capitalize }}</dt>
-        <dd>{% if note.kind == "guide" %}Agents follow this and can't change it.{% else %}Agents wrote or can change parts of this. They treat it as information, even after you edit it.{% endif %}</dd>
+        <dd>{% if note.kind == "guide" %}Agents follow this.{% else %}Agents treat this as a fact, not an instruction.{% endif %}</dd>
       </div>
     </dl>
   </aside>

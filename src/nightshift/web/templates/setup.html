@@ -1,7 +1,8 @@
 {% import "parts.html" as parts with context %}
-<ol class="setup-steps">{% for step in kind.steps %}<li>{{ step }}</li>{% endfor %}</ol>
-{{ parts.copyable("url-" ~ agent.id, "Server address", mcp_url) }}
-{% if kind.needs_token and not token %}
-<p class="hint">The token was shown when you created it. If you don't have it, choose New token from the menu beside Connect.</p>
-{% endif %}
-{{ parts.copyable("instruction-" ~ agent.id, "Standing instruction", instruction) }}
+<ol class="setup-steps">
+  <li>{{ kind.find }}{{ parts.way(kind) }}</li>
+  <li>{{ parts.copyable("url-" ~ agent.id, "Paste this as the server address", mcp_url) }}</li>
+  {% for step in kind.sign_in %}<li>{{ step }}{% if loop.first and kind.needs_token and not token %} <span class="hint">The token was shown when you created the agent. If you don't have it, choose New token from the menu beside Connect.</span>{% endif %}</li>{% endfor %}
+  <li>{{ parts.copyable("test-" ~ agent.id, "Check that it works by asking", "Call get_brief on Nightshift and show me what it returned.") }}</li>
+  <li>{{ parts.copyable("instruction-" ~ agent.id, "Ask it to do this on a schedule, so it keeps coming back", instruction) }}</li>
+</ol>

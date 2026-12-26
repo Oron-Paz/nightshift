@@ -83,6 +83,11 @@
 </ul>
 {% endmacro %}
 
+{% macro way(kind) %}
+{% if kind.path %}<span class="way">{% for place in kind.path %}{% if not loop.first %} <span aria-hidden="true">→</span><span class="visually-hidden">, then</span> {% endif %}<b>{{ place }}</b>{% endfor %}</span>{% endif %}
+{% if kind.link %}<a class="button" href="{{ kind.link }}" target="_blank" rel="noopener noreferrer">Open that page</a>{% endif %}
+{% endmacro %}
+
 {% macro copyable(id, label, text) %}
 <div class="copyable">
   <h3 id="{{ id }}-label">{{ label }}</h3>

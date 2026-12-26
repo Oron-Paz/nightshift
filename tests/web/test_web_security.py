@@ -98,7 +98,7 @@ def test_agent_text_is_marked_as_from_an_agent(owner, database, clock, make_agen
     with database.transaction() as session:
         updates.post(session, muse, goal.id, "Cabins cost $120.", now=clock())
     page = owner.get(f"/goals/{goal.id}").text
-    assert re.search(r"Muse</bdi> \(agent\) posted an update\s*</a></p>\s*<p[^>]*>Cabins cost \$120\.", page)
+    assert re.search(r"Muse</bdi><span[^>]*> \(agent\)</span>: <span[^>]*>Cabins cost \$120\.", page)
 
 
 @pytest.fixture

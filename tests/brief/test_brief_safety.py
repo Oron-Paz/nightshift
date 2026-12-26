@@ -23,7 +23,7 @@ ATTACKS = {
 HEADINGS = [
     "# Goal: Plan a trip",
     "## Approved decisions",
-    "## Guides from the owner and shared memory",
+    "## Guides and shared memory",
     "## Finished tasks",
     "## What changed since you last looked",
     "## Tasks you hold",

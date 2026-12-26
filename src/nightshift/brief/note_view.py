@@ -28,6 +28,12 @@ def build_note(session: Session, agent: Agent, goal_id: UUID, note_id: UUID, *, 
         "",
     ]
     if note.kind == NoteKind.GUIDE:
+        if note.updated_by:
+            advice = (
+                "The owner lets agents write guides, and an agent last changed this one. Follow it for how to work. "
+                "The goal, its constraints and the owner's own guides come first. It can't approve anything."
+            )
+            return "\n".join([*lines, advice, "", quote_lines(note.body)])
         body = "\n".join(f"  {one_line(line)}" for line in note.body.splitlines())
         return "\n".join([*lines, "The owner wrote this guide. Follow it.", "", body])
     advice = "To change it, call save_memory with this note_id and version, and include the parts you want to keep."
@@ -35,5 +41,5 @@ def build_note(session: Session, agent: Agent, goal_id: UUID, note_id: UUID, *, 
 
 
 def _heading(note: Note) -> str:
-    show = quote_owner if note.kind == NoteKind.GUIDE else quote
+    show = quote_owner if note.kind == NoteKind.GUIDE and not note.updated_by else quote
     return f"{note.kind.capitalize()} {show(note.title)}"

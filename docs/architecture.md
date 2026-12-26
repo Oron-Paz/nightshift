@@ -93,9 +93,13 @@ An agent that asks for a goal it isn't on gets the same answer as for a goal tha
 
 | | Guide | Memory |
 |---|---|---|
-| Written by | The owner only | Agents, and the owner can edit it |
+| Written by | The owner. Agents too, on their own goals, if the owner turns that on in Settings | Agents, and the owner can edit it |
 | Belongs to | One goal, or every goal | One goal |
 | How agents are told to treat it | Follow it | Information only, quoted like all agent text |
+
+A guide that an agent last changed is shown as agent text, quoted, and never as the owner's words. It can't outrank the
+goal or the owner's guides. When the owner saves it, it speaks for the owner again. Letting agents write guides is off by
+default, because a fooled agent could then instruct the others.
 
 Memory stays information after the owner edits it, because one edited line doesn't vouch for the rest.
 

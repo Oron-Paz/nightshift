@@ -72,8 +72,7 @@
   gap: 1rem;
 }
 
-.shelves header a,
-.bare a {
+.shelves header a {
   flex: none;
   color: var(--action);
   font-size: var(--caption);
@@ -81,20 +80,17 @@
   text-decoration: none;
 }
 
-.shelves header a:hover,
-.bare a:hover {
+.shelves header a:hover {
   text-decoration: underline;
 }
 
-.notes,
-.bare {
+.notes {
   border: 1px solid var(--line);
   border-radius: var(--round-large);
   box-shadow: var(--lift);
 }
 
-.shelves section > .notes,
-.shelves section > .bare {
+.shelves section > .notes {
   margin-top: 0.75rem;
 }
 
@@ -127,8 +123,7 @@
   background: var(--subtle);
 }
 
-.notes li + li,
-.bare li + li {
+.notes li + li {
   border-top: 1px solid var(--line);
 }
 
@@ -182,18 +177,6 @@
   gap: 0 0.9rem;
 }
 
-.bare {
-  padding: 0;
-  list-style: none;
-}
-
-.bare li {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.65rem 1rem;
-}
 
 .note-head {
   margin-bottom: 2rem;
@@ -502,14 +485,8 @@
 }
 
 @media (max-width: 55.99rem) {
-  .shelves header a,
-  .bare a {
+  .shelves header a {
     padding-block: 0.75rem;
-  }
-
-  .bare li {
-    align-items: center;
-    padding-block: 0.25rem;
   }
 }
 

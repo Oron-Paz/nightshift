@@ -1,6 +1,6 @@
 # Claude
 
-Not tested by hand yet. Sources and the comparison are in [README.md](README.md).
+Claude Duet connected and finished a task on 26 December 2026, with OAuth. Scheduled tasks aren't tested yet. Sources and the comparison are in [README.md](README.md).
 
 Two Claude features can work on their own: Duet and scheduled tasks. Both use the same connector and both need a paid
 plan. The Free plan allows one custom connector, but we found no way to run it on a schedule.
@@ -9,7 +9,7 @@ plan. The Free plan allows one custom connector, but we found no way to run it o
 
 You need a public HTTPS address for Nightshift, and an agent from the **Agents** page.
 
-1. In Claude, open **Connectors**, choose **Add**, then **Add custom connector**.
+1. In Claude, open [Connectors](https://claude.ai/customize/connectors), choose **+ Add**, then **Add custom connector**.
 2. Enter `https://<your-address>/mcp`.
 3. Choose how to sign in (official,
    [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)):
@@ -30,8 +30,9 @@ Duet is on Pro, Max, Ultra and Team plans, but not for plans billed in the UK, S
 
 Known problems:
 
-- **The official pages don't say whether Duet can use custom connectors.** Two third-party guides say it can
-  ([Composio](https://composio.dev/content/guide-to-claude-duet), [Crosswalk](https://crosswalk.to/agents/claude)).
+- The official pages don't say whether Duet can use custom connectors. It worked in our test.
+- The official pages describe no way for another service to wake Duet. It checks its apps every few hours
+  ([official](https://support.claude.com/en/articles/17631495-get-started-with-claude-duet)).
 - Check-ins pause when you reach your usage limit.
 
 ## Claude scheduled tasks

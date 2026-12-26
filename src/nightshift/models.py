@@ -245,6 +245,7 @@ class Preferences(Base):
     decision_policy: Mapped[str]
     requests_per_agent: Mapped[int]
     tasks_per_agent: Mapped[int]
+    agents_write_guides: Mapped[bool]
 
 
 class IdempotencyRecord(Base):

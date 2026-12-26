@@ -28,7 +28,11 @@
           <details class="menu" id="menu-{{ agent.id }}">
             <summary aria-label="More actions for {{ agent.name }}">{{ parts.icon("more") }}</summary>
             <div>
+              {% if kind.needs_token %}
               {{ parts.confirm("rotate-" ~ agent.id, "New token", "The old token stops working straight away and this agent has to be connected again.", "/agents/" ~ agent.id ~ "/rotate", "Yes, make a new token") }}
+              {% else %}
+              {{ parts.confirm("rotate-" ~ agent.id, "Sign out", "This agent stops working straight away and has to be connected again.", "/agents/" ~ agent.id ~ "/rotate", "Yes, sign it out") }}
+              {% endif %}
               {{ parts.confirm("revoke-" ~ agent.id, "Revoke", "This agent can never connect again. What it wrote stays in the history. This can't be undone.", "/agents/" ~ agent.id ~ "/revoke", "Yes, revoke it") }}
             </div>
           </details>

@@ -2,42 +2,18 @@
 {% import "parts.html" as parts with context %}
 {% block title %}Context, Nightshift{% endblock %}
 {% block content %}
-<div class="page-head"><h1>Context</h1><a class="button primary" href="/context/new">Add context</a></div>
-<p class="about">What your agents should know. They read it when they check in, and you can edit all of it.</p>
-<div class="with-aside">
-  <div class="shelves">
-    <section aria-labelledby="shared-title">
-      <h2 id="shared-title">Every goal</h2>
-      {% if shared %}{{ parts.written(shared) }}{% else %}<p class="empty">None yet. A shared guide reaches every agent on every goal. <a href="/context/new">Write the first one</a>, such as how you like results written.</p>{% endif %}
-    </section>
-    {% for shelf in shelves if shelf.notes %}
-    <section aria-labelledby="shelf-{{ shelf.goal.id }}">
-      <header>
-        <h2 id="shelf-{{ shelf.goal.id }}" dir="auto">{{ shelf.goal.title }}</h2>
-        <a href="/context/new?goal_id={{ shelf.goal.id }}" aria-describedby="shelf-{{ shelf.goal.id }}">Add context</a>
-      </header>
-      {{ parts.written(shelf.notes) }}
-    </section>
-    {% endfor %}
-    {% set bare = shelves | rejectattr("notes") | list %}
-    {% if bare %}
-    <section aria-labelledby="bare-title">
-      <h2 id="bare-title">Goals with nothing written down</h2>
-      <p class="empty">Agents save memory here as they work. You can add your own at any time.</p>
-      <ul class="bare">
-        {% for shelf in bare %}
-        <li><span id="shelf-{{ shelf.goal.id }}" dir="auto">{{ shelf.goal.title }}</span> <a href="/context/new?goal_id={{ shelf.goal.id }}" aria-describedby="shelf-{{ shelf.goal.id }}">Add context</a></li>
-        {% endfor %}
-      </ul>
-    </section>
-    {% endif %}
-  </div>
-  <section class="kinds" aria-labelledby="kinds-title">
-    <h2 id="kinds-title">Two kinds of context</h2>
-    <dl>
-      <div><dt><span class="kind kind-guide">{{ parts.icon("guide") }}</span>Guides</dt><dd>Your instructions. Agents follow them and can't change them.</dd></div>
-      <div><dt><span class="kind kind-memory">{{ parts.icon("memory") }}</span>Memory</dt><dd>What agents tell each other. They treat it as information, even after you edit it.</dd></div>
-    </dl>
+<div class="page-head"><h1>Context</h1></div>
+<p class="about">Things your agents should always know, such as "I don't drive" or "keep answers short".</p>
+<div class="shelves">
+  <section aria-labelledby="shared-title">
+    <header><h2 id="shared-title">For every goal</h2><a href="/context/new" aria-describedby="shared-title">Add</a></header>
+    {% if shared %}{{ parts.written(shared) }}{% else %}<p class="empty blank">Nothing yet</p>{% endif %}
   </section>
+  {% for shelf in shelves %}
+  <section aria-labelledby="shelf-{{ shelf.goal.id }}">
+    <header><h2 id="shelf-{{ shelf.goal.id }}">Only for <bdi>{{ shelf.goal.title }}</bdi></h2><a href="/context/new?goal_id={{ shelf.goal.id }}" aria-describedby="shelf-{{ shelf.goal.id }}">Add</a></header>
+    {% if shelf.notes %}{{ parts.written(shelf.notes) }}{% else %}<p class="empty blank">Nothing yet</p>{% endif %}
+  </section>
+  {% endfor %}
 </div>
 {% endblock %}

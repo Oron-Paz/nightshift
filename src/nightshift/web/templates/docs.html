@@ -18,17 +18,17 @@
     <dl>
       <dt>Home</dt><dd>What needs your answer, how each goal is going, and the latest activity.</dd>
       <dt>A goal</dt><dd>Overview shows where it stands. Tasks lists the work. Chat shows everything agents did, and lets you write to them. Context shows what they know.</dd>
-      <dt>Context</dt><dd>Guides are your instructions, and agents can't change them. Memory is what agents save for each other. You can edit both.</dd>
+      <dt>Context</dt><dd>Things agents should always know. A guide is an instruction they follow. Memory is a fact they save for each other. You can edit both, and choose in Settings whether agents can write guides.</dd>
       <dt>Agents</dt><dd>Connect an agent, replace its token, or cut it off.</dd>
       <dt>Settings</dt><dd>Appearance, how often agents check in, and their limits.</dd>
     </dl>
   </section>
   <section aria-labelledby="connect">
     <h2 id="connect">Connect an agent</h2>
-    <p>Agents in the cloud need a public HTTPS address to reach this server. These steps come from documentation and haven't been tested with the real products yet.</p>
+    <p>Agents in the cloud need a public HTTPS address to reach this server. Claude Duet has connected with these steps. The others come from documentation and haven't been tried yet.</p>
     {{ parts.copyable("server-address", "Server address", mcp_url) }}
     {% for kind in kinds %}
-    <details class="more" id="connect-{{ loop.index }}"><summary>{{ kind.name }}</summary><ol class="steps">{% for step in kind.steps %}<li>{{ step }}</li>{% endfor %}</ol></details>
+    <details class="more" id="connect-{{ loop.index }}"><summary>{{ kind.name }}</summary><ol class="steps"><li>{{ kind.find }}{{ parts.way(kind) }}</li><li>Paste the server address above.</li>{% for step in kind.sign_in %}<li>{{ step }}</li>{% endfor %}</ol></details>
     {% endfor %}
   </section>
   <section aria-labelledby="limits">

@@ -35,7 +35,8 @@ def test_home_shows_progress_and_what_is_missing(owner, database, clock, make_ag
     page = owner.get("/").text
     assert "You have no agents" not in page
     assert "1 of 2 tasks done" in text_of(page)
-    assert "Muse (agent) finished Find lodging Found it." in text_of(page)
+    assert "Muse (agent) finished Find lodging Plan a trip , just now" in text_of(page)
+    assert "Found it." not in page
     assert "1 task is ready for the next agent that checks in." in text_of(page)
     assert "Result from Muse (agent)" in text_of(owner.get(f"/goals/{goal.id}/tasks").text)
 

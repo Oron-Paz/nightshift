@@ -14,8 +14,8 @@
     {{ parts.copyable("header-" ~ agent.id, "Authorization header value", "Bearer " ~ token) }}
     {{ parts.copyable("token-" ~ agent.id, "Token on its own", token) }}
   </section>
-  {% else %}
-  <p class="notice">{{ kind.name }} signs in through your browser, so there's no token to copy.{% if rotated %} It has been signed out and needs to connect again.{% endif %}</p>
+  {% elif rotated %}
+  <p class="notice">It has been signed out and needs to connect again.</p>
   {% endif %}
   <section aria-labelledby="steps-title">
     <h2 id="steps-title">Set it up</h2>

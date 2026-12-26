@@ -2,14 +2,26 @@ import pytest
 
 from nightshift import brief, limits
 from nightshift.errors import Conflict, Invalid, NotFound
-from nightshift.models import EventType, NoteKind
-from nightshift.services import events, notes, updates
+from nightshift.models import DecisionPolicy, EventType, NoteKind, Theme
+from nightshift.services import events, notes, preferences, updates
 
 
 @pytest.fixture
 def team(make_agent, make_goal):
     (muse, _), (grok, _) = make_agent("Muse"), make_agent("Grok")
     return muse, grok, make_goal(muse, grok)
+
+
+def allow_guides(session):
+    preferences.save(
+        session,
+        theme=Theme.SYSTEM,
+        check_in_hours=4,
+        decision_policy=DecisionPolicy.OWNER,
+        requests_per_agent=3,
+        tasks_per_agent=3,
+        agents_write_guides=True,
+    )
 
 
 def test_agents_share_memory_and_every_version_is_kept(database, clock, team):
@@ -48,8 +60,26 @@ def test_agents_can_read_but_not_change_guides(database, clock, team):
     with database.transaction() as session:
         shared = notes.create(session, NoteKind.GUIDE, "How I travel", "No flights", goal_id=None, now=clock())
         assert notes.list_for_agent(session, muse, goal.id) == [shared]
-        with pytest.raises(Conflict, match="only the owner"):
+        with pytest.raises(Conflict, match="Only the owner"):
             notes.remember(session, muse, goal.id, "How I travel", "Fly", note_id=shared.id, version=1, now=clock())
+
+
+def test_agents_write_guides_only_when_the_owner_allows_it(database, clock, team):
+    muse, grok, goal = team
+    with database.transaction() as session:
+        with pytest.raises(Conflict, match="Only the owner"):
+            notes.remember(session, muse, goal.id, "Style", "Be brief", kind=NoteKind.GUIDE, now=clock())
+        allow_guides(session)
+        shared = notes.create(session, NoteKind.GUIDE, "Everywhere", "No flights", goal_id=None, now=clock())
+        guide = notes.remember(session, muse, goal.id, "Style", "# Rule\nBe brief", kind=NoteKind.GUIDE, now=clock())
+        seen = brief.build_note(session, grok, goal.id, guide.id, now=clock())
+        assert "an agent last changed this one" in seen
+        assert "The owner wrote this guide" not in seen
+        assert "\n# Rule" not in seen
+        with pytest.raises(Conflict, match="every goal"):
+            notes.remember(session, muse, goal.id, "All", "Fly", note_id=shared.id, version=1, now=clock())
+        notes.edit(session, guide.id, "Style", "Be very brief", version=1, now=clock())
+        assert "The owner wrote this guide" in brief.build_note(session, grok, goal.id, guide.id, now=clock())
 
 
 def test_notes_on_another_goal_look_missing(database, clock, team, make_agent, make_goal):

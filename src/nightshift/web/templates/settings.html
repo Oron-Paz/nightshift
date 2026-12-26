@@ -30,6 +30,10 @@
     {{ number("check_in_hours", "Hours between check-ins", "This changes the instruction below. Agents you already connected keep the old one until you paste the new one into them.", limits.MAX_CHECK_IN_HOURS) }}
     {{ number("requests_per_agent", "Requests waiting for you, per agent on each goal", "At this number, an agent has to wait for your answers before it asks again.", limits.MAX_REQUESTS_PER_AGENT) }}
     {{ number("tasks_per_agent", "Tasks held at once, per agent on each goal", "A lower number leaves more tasks for the other agents.", limits.MAX_TASKS_PER_AGENT) }}
+    <fieldset>
+      <legend>Guides</legend>
+      <label class="choice"><input type="checkbox" name="agents_write_guides" value="true" {% if values["agents_write_guides"] %}checked{% endif %}><span>Let agents write and change guides<span class="hint">Only guides for a goal they're on. Other agents follow what they write. You can undo any change from the guide's history.</span></span></label>
+    </fieldset>
     <button class="primary">Save settings</button>
   </form>
   <section class="settings-more" aria-label="For connecting agents">

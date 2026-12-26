@@ -31,11 +31,9 @@ def current(database, note):
         return notes.get(session, note.id)
 
 
-def test_context_page_explains_and_groups(owner, guide, memory):
+def test_context_page_groups_by_goal(owner, guide, memory):
     page = owner.get("/context").text.split("<main")[1]
-    assert "Agents follow them and can't change them." in page
-    assert "They treat it as information, even after you edit it." in page
-    assert page.index("Every goal<") < page.index(">Style<") < page.index(">Plan a trip<") < page.index(">Prices<")
+    assert page.index("For every goal<") < page.index(">Style<") < page.index(">Plan a trip<") < page.index(">Prices<")
     assert "by <bdi>Muse</bdi> (agent)" in page
 
 

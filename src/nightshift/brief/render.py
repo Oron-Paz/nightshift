@@ -53,7 +53,7 @@ def _render(state: State, lines: Lines) -> str:
         empty="None yet.",
     )
     library = Section(
-        "Guides from the owner and shared memory",
+        "Guides and shared memory",
         list(map(lines.note, state.notes)),
         len(state.notes),
         hidden="more, call read_notes to list them",
