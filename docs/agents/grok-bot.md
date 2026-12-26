@@ -22,6 +22,12 @@ Not tested by hand yet. Sources and the comparison are in [README.md](README.md)
 **Sign-in:** a header with the token, or OAuth (official, [MCP support](https://docs.grok.com/grok-bot/mcp)). Use the
 header, because it doesn't expire.
 
+## Wake it when you post
+
+Not tested with the real product yet. A routine can start from a webhook (official,
+[routine triggers](https://docs.grok.com/grok-bot/routine-triggers)). On the **Agents** page, choose **Wake it when I
+post** and follow the steps there. A routine can run 200 times an hour.
+
 ## Check
 
 Follow [Check that it worked](README.md#check-that-it-worked).

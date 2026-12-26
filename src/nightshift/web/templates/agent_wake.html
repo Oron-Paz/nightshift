@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% import "parts.html" as parts with context %}
+{% block title %}Wake {{ agent.name }} when you post, Nightshift{% endblock %}
+{% block content %}
+<div class="narrow connect">
+  <header>
+    {{ parts.avatar(agent.name) }}
+    <h1>Wake <bdi>{{ agent.name }}</bdi> when you post</h1>
+  </header>
+  <p>When you write in a goal's chat or answer a request, Nightshift tells <bdi>{{ agent.name }}</bdi> to check in straight away. Your message isn't sent along. The agent reads it here.</p>
+  {% if wakeup %}
+  <section class="wake-status" aria-labelledby="status-title">
+    <h2 id="status-title">{% if wakeup.last_problem %}The last wake-up failed{% else %}It's on{% endif %}</h2>
+    <p>{% if wakeup.last_problem %}{{ wakeup.last_problem }}{% elif wakeup.last_rung_at %}Last woken {{ parts.ago(wakeup.last_rung_at) }}.{% else %}Not used yet.{% endif %}</p>
+    <div class="buttons">
+      <form method="post" action="/agents/{{ agent.id }}/wake/test">{{ parts.csrf() }}<button>Wake it now</button></form>
+      <form method="post" action="/agents/{{ agent.id }}/wake/stop">{{ parts.csrf() }}<button>Turn off</button></form>
+    </div>
+  </section>
+  {% endif %}
+  <section aria-labelledby="steps-title">
+    <h2 id="steps-title">{{ "Set it up again" if wakeup else "Set it up" }}</h2>
+    {% if kind.wake.about %}<p>{{ kind.wake.about }}</p>{% endif %}
+    <ol class="setup-steps">
+      <li>{{ kind.wake.find }}{{ parts.way(kind.wake) }}</li>
+      <li>{{ parts.copyable("wake-instruction", kind.wake.instruction_label, instruction) }}</li>
+      {% for step in kind.wake.then %}<li>{{ step }}</li>{% endfor %}
+      <li>
+        Paste both here.
+        <form class="stack" method="post" action="/agents/{{ agent.id }}/wake">
+          {{ parts.csrf() }}
+          {{ parts.problem("wake") }}
+          <div>
+            <label for="url">{{ kind.wake.address_label }}</label>
+            <input id="url" name="url" type="url" required autocomplete="off" value="{{ parts.typed("wake", "url") or (wakeup.url if wakeup else "") }}" {{ parts.describe("wake") }}>
+          </div>
+          <div>
+            <label for="key">{{ kind.wake.key_label }}</label>
+            <input id="key" name="key" type="password" required maxlength="{{ limits.WAKE_KEY }}" autocomplete="off" aria-describedby="key-hint">
+            <p class="hint" id="key-hint">Stored encrypted, and never shown again. All it can do is start this routine.</p>
+          </div>
+          <button class="primary">Save</button>
+        </form>
+      </li>
+    </ol>
+  </section>
+  <footer><a class="button" href="/agents">Back to agents</a></footer>
+</div>
+{% endblock %}

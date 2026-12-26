@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from nightshift import limits
 from nightshift.errors import Conflict, NotFound
-from nightshift.models import Agent, GoalAgent, OAuthGrant
+from nightshift.models import Agent, GoalAgent, OAuthGrant, Wakeup
 from nightshift.services import access, tasks, validation
 
 LAST_SEEN_PRECISION = timedelta(seconds=30)
@@ -97,5 +97,6 @@ def revoke(session: Session, agent_id: UUID, *, now: datetime) -> Agent:
         access.lock_goal(session, goal_id)
         tasks.release_all(session, goal_id, agent, now=now)
     agent.revoked_at = agent.revoked_at or now
+    session.execute(delete(Wakeup).where(Wakeup.agent_id == agent.id))
     session.execute(delete(OAuthGrant).where(OAuthGrant.agent_id == agent.id))
     return agent

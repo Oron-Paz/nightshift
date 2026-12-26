@@ -3,14 +3,15 @@ from dataclasses import dataclass
 from functools import partial
 from uuid import UUID
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Request, Response
 from sqlalchemy.orm import Session
 
 from nightshift.context import AppContext
 from nightshift.errors import NightshiftError
 from nightshift.models import Event
-from nightshift.services import agents, approvals, events, goals, updates
-from nightshift.web import timeline
+from nightshift.services import agents, approvals, events, goals, updates, wakeups
+from nightshift.web import timeline, waking
+from nightshift.web.connecting import kind_named
 from nightshift.web.forms import FormText, Rejected, redirect, rejected
 from nightshift.web.templating import render_page
 
@@ -39,6 +40,8 @@ def chat_page(
 ) -> Response:
     names = {agent.id: agent.name for agent in agents.list_all(session)}
     pending = approvals.list_pending(session, goal_id)
+    members = [agent for agent in goals.members(session, goal_id) if not agent.revoked_at]
+    bells = wakeups.by_agent(session)
     return render_page(
         request,
         session,
@@ -47,7 +50,10 @@ def chat_page(
         status_code=rejected.status_code if rejected else 200,
         tab="chat",
         goal=goals.get(session, goal_id),
-        has_members=any(not agent.revoked_at for agent in goals.members(session, goal_id)),
+        has_members=bool(members),
+        woken=[agent for agent in members if agent.id in bells and not bells[agent.id].last_problem],
+        unreachable=[agent for agent in members if agent.id in bells and bells[agent.id].last_problem],
+        wakeable=[agent for agent in members if agent.id not in bells and kind_named(agent.kind).wake],
         names=names,
         feed=_feed(partial(events.timeline, session, goal_id), names, before=before, after=after),
         before=before,
@@ -102,11 +108,13 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
             return chat_page(context, request, session, goal_id, after=after)
 
     @router.post("/goals/{goal_id:uuid}/chat")
-    def post_message(request: Request, goal_id: UUID, text: FormText = "") -> Response:
+    def post_message(request: Request, goal_id: UUID, background: BackgroundTasks, text: FormText = "") -> Response:
         try:
             with context.database.transaction() as session:
                 updates.post_as_owner(session, goal_id, text, now=context.now())
+                rings = wakeups.start_for_goal(session, goal_id, now=context.now())
         except NightshiftError as error:
             with context.database.transaction() as session:
                 return chat_page(context, request, session, goal_id, rejected=rejected("message", error, text=text))
+        waking.ring_later(context, background, rings)
         return redirect(request, f"/goals/{goal_id}/chat")

@@ -44,8 +44,15 @@ This route is better documented than Duet (official, [Claude Code](https://code.
 3. Choose a custom schedule, such as `0 */4 * * *`. More often than hourly is rejected.
 4. Under **Advanced settings > Connectors**, keep only Nightshift.
 
+### Wake it when you post
+
+Not tested with the real product yet. A task with an API trigger can be started at any time (official,
+[API reference](https://platform.claude.com/docs/en/api/claude-code/routines-fire)). On the **Agents** page, choose **Wake it
+when I post** and follow the steps there. It can be started 30 times an hour. Each start is a full run and counts towards your plan.
+
 Known problems:
 
+- The docs don't say whether a task with only an API trigger needs a repository.
 - A run can stop and wait for a permission. Open the run to see it.
 - A task may run without a tool that your organization set to "ask".
 

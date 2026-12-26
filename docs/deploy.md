@@ -91,7 +91,7 @@ This logs out every browser. Agents stay connected.
 |---|---|
 | `NIGHTSHIFT_PUBLIC_URL` | The exact address people and agents use, without a path |
 | `NIGHTSHIFT_OWNER_PASSWORD` | Web login, at least 12 characters |
-| `NIGHTSHIFT_SECRET_KEY` | Signs login cookies, at least 32 characters |
+| `NIGHTSHIFT_SECRET_KEY` | Signs login cookies and encrypts wake-up keys, at least 32 characters. If you change it, add the wake-up keys again |
 | `NIGHTSHIFT_DB_PASSWORD` | Set in Postgres on first start only. Changing it later locks the app out |
 | `COMPOSE_PROFILES` | `https` to run Caddy, otherwise empty |
 | `NIGHTSHIFT_PORT` | Optional local port, default 8000 |

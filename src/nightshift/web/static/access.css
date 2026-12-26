@@ -64,6 +64,31 @@
   background: var(--done);
 }
 
+.agent-facts .wake-failed {
+  color: var(--attention);
+}
+
+.wake-status {
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--round-large);
+}
+
+.wake-status .buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.connect > header + p {
+  margin-top: 1rem;
+}
+
+.setup-steps li > form {
+  margin-top: 0.75rem;
+}
+
 .agents .actions {
   display: contents;
 }

@@ -111,6 +111,17 @@ class Agent(Base):
     revoked_at: Mapped[datetime | None]
 
 
+class Wakeup(Base):
+    __tablename__ = "wakeups"
+
+    agent_id: Mapped[UUID] = mapped_column(ForeignKey("agents.id"), primary_key=True)
+    url: Mapped[str]
+    sealed_key: Mapped[str]
+    created_at: Mapped[datetime]
+    last_rung_at: Mapped[datetime | None]
+    last_problem: Mapped[str | None]
+
+
 class Goal(Base):
     __tablename__ = "goals"
     __table_args__ = (one_of("status", GoalStatus), one_of("decision_policy", DecisionPolicy))

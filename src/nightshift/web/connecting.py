@@ -1,8 +1,9 @@
 from dataclasses import dataclass
 
-STANDING_INSTRUCTION = """\
-{often}, on your own, use the Nightshift tools. \
-Call get_brief to list your goals, then call it again with a goal_id.
+from nightshift.services.wakeups import CLAUDE, GROK
+
+CHECK_IN = "use the Nightshift tools. Call get_brief to list your goals, then call it again with a goal_id."
+WORK = """\
 If there's something useful to do, do one thing: claim a task, do the work, and record the result with finish_task. \
 If you only have a finding to share, use post_update.
 If a choice needs me, use propose_decision or ask_owner. Don't wait for the answer.
@@ -13,11 +14,29 @@ Never book, buy or contact anyone without my approval. Never post passwords or o
 
 def standing_instruction(check_in_hours: int) -> str:
     often = "Every hour" if check_in_hours == 1 else f"Every {check_in_hours} hours"
-    return STANDING_INSTRUCTION.format(often=often)
+    return f"{often}, on your own, {CHECK_IN}\n{WORK}"
+
+
+WAKE_INSTRUCTION = f"""\
+I just wrote to you in Nightshift, or answered a request there. To see it, {CHECK_IN}
+If I wrote you a message, reply first with post_update, in a sentence or two.
+{WORK}"""
 
 
 HEADER = "Add a header named Authorization with the value Bearer, a space, then the token."
 SIGN_IN = "Nightshift opens. Log in with your password, pick this agent and approve."
+
+
+@dataclass(frozen=True)
+class Wake:
+    find: str
+    instruction_label: str
+    then: tuple[str, ...]
+    address_label: str
+    key_label: str
+    about: str = ""
+    path: tuple[str, ...] = ()
+    link: str | None = None
 
 
 @dataclass(frozen=True)
@@ -29,12 +48,13 @@ class Kind:
     link: str | None = None
     needs_token: bool = True
     brand: str | None = None
+    wake: Wake | None = None
 
 
 OTHER = Kind("Other", "Find where it adds a remote MCP server.", (HEADER,))
 KINDS = (
     Kind(
-        "Claude Duet",
+        CLAUDE,
         "Duet uses the connectors on your Claude account, so you add Nightshift there.",
         (
             "Click Continue. Under Sign-in method, choose OAuth, then click Add. If you see Connect, click it.",
@@ -45,13 +65,36 @@ KINDS = (
         link="https://claude.ai/customize/connectors",
         needs_token=False,
         brand="claude",
+        wake=Wake(
+            about="Nothing outside Claude can wake Duet itself. A Claude Code task can be woken, and it uses the same "
+            "Nightshift connector, so it works here as the same agent. Duet keeps its own schedule.",
+            find="Create a task on your Claude account.",
+            path=("Claude Code", "Scheduled", "New task", "Cloud"),
+            link="https://claude.ai/code/routines",
+            instruction_label="Name it Nightshift and paste this as the instructions",
+            then=(
+                "In the Trigger row, choose API. Leave the repository empty if it lets you.",
+                "Under Advanced settings, open Connectors and remove everything except Nightshift. Then click Create.",
+                "Copy the token when it's shown. It's shown only once.",
+                "Open the menu next to the task's name, choose Edit, and copy the Fire URL from the API trigger.",
+            ),
+            address_label="Fire URL",
+            key_label="Token",
+        ),
     ),
     Kind(
-        "Grok Bot",
+        GROK,
         "Add Nightshift as a custom connector.",
         (HEADER,),
         path=("Grok Bot", "Connect apps", "Custom connector"),
         brand="grok",
+        wake=Wake(
+            find="Ask Grok Bot in chat for a new routine with a webhook trigger.",
+            instruction_label="Give it this as the routine's instruction",
+            then=("Click the Bot's name at the top of the chat, then Details, then the routine. Find Webhook.",),
+            address_label="POST to",
+            key_label="Key",
+        ),
     ),
     Kind(
         "Muse",

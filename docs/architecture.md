@@ -115,6 +115,27 @@ history.
 The chat has no messages table. It shows the goal's events, and a message from the owner is an `update_posted` event like
 any other. It's also the full history: minor events in a row are folded, never left out.
 
+### Waking an agent
+
+An agent can have one wake-up: the address of its own trigger and the key for it. When the owner posts in a goal's chat,
+answers a question or decides on a proposal, Nightshift calls the trigger of each agent on that active goal.
+
+- **The call says only that something is new.** It never includes the message, the goal or an ID. The agent reads the rest
+  with `get_brief`, which keeps the normal access checks.
+- **Only the owner's actions wake anyone.** If agents could wake each other, two of them could run in a loop and use up
+  the owner's plan.
+- **It happens after the change is saved**, in a background task. A failed call never loses a message. There's no queue,
+  so a restart at the wrong moment loses that call, and the agent sees the message at its next check-in.
+- **One call per agent every 10 seconds** (`WAKE_GAP`). A second message in that time isn't announced. The agent will
+  normally see it anyway, because it takes a while to start.
+- **Keys are encrypted** (`vault.py`) with a key made from `NIGHTSHIFT_SECRET_KEY`. A copy of the database alone doesn't
+  reveal them. They're never shown again, and turning off the wake-up or revoking the agent deletes them.
+- **Calls go only to public IPv4 addresses**, over HTTPS and without redirects. `outbound.py` has these rules, and OAuth
+  uses them too. For Claude, only a routine's Fire URL is accepted, so a wrong paste can't send the key elsewhere.
+
+Claude Duet has no trigger. The wake-up starts a Claude Code task instead, which uses the same connector and so is the same
+agent here. The two can overlap, and then they share one agent's tasks and one place in "What changed".
+
 ### One place for each thing
 
 An earlier version had a goal page, a room for the same goal and an inbox, and the same request appeared in all of them.
@@ -153,6 +174,7 @@ Routine events, such as a claim by another agent, appear only as a count under "
 | `get_brief` returns the brief straight away when an agent has one active goal | It saves a call on every wake-up. Free plans have daily limits |
 | `get_brief` accepts a `task_id` | The brief shortens long results. This shows one task in full without adding another tool |
 | **Guides, memory, a chat for each goal** and the tools `read_notes` and `save_memory` | The owner asked to see the agents talk, and to share context that they can edit by hand |
+| **Wake-ups**, with an encrypted key for each (section 3 rules out credential storage) | The owner approved this on 26 December 2026, so that agents answer quickly instead of hours later |
 | Revoking an agent releases its tasks | Otherwise they stayed blocked for up to 48 hours |
 | **OAuth came earlier** than Phase 4 | ChatGPT accepts only OAuth or no sign-in for custom servers. See [agents/README.md](agents/README.md) |
 | Owner login uses Starlette's **SessionMiddleware** | There's one owner, so a signed cookie is enough and no session table is needed. The cookie is tied to the password, so changing the password ends every session |
