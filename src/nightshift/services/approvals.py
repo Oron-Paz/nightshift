@@ -22,7 +22,9 @@ def propose_decision(
     session: Session, agent: Agent, goal_id: UUID, summary: str, rationale: str, *, now: datetime
 ) -> Decision:
     goal = access.lock_for_agent_write(session, agent, goal_id)
-    _check_pending_limit(session, agent, goal_id)
+    automatic = goal.decision_policy == DecisionPolicy.AUTO and _may_approve_automatically(session, goal_id)
+    if not automatic:
+        _check_pending_limit(session, agent, goal_id)
     decision = Decision(
         goal_id=goal_id,
         proposed_by=agent.id,
@@ -34,7 +36,7 @@ def propose_decision(
     session.flush()
     payload = {"decision_id": str(decision.id), "summary": decision.summary, "rationale": decision.rationale}
     events.record(session, goal_id, EventType.DECISION_PROPOSED, payload, now=now, agent=agent)
-    if goal.decision_policy == DecisionPolicy.AUTO:
+    if automatic:
         decision.status = DecisionStatus.APPROVED
         decision.resolved_at = now
         approved = {"decision_id": str(decision.id), "summary": decision.summary, "policy": "auto"}
@@ -113,6 +115,13 @@ def list_decisions(session: Session, goal_id: UUID) -> list[Decision]:
     return list(
         session.scalars(select(Decision).where(Decision.goal_id == goal_id).order_by(Decision.created_at, Decision.id))
     )
+
+
+def _may_approve_automatically(session: Session, goal_id: UUID) -> bool:
+    approved = session.scalar(
+        select(func.count()).where(Decision.goal_id == goal_id, Decision.status == DecisionStatus.APPROVED)
+    )
+    return (approved or 0) < limits.AUTO_APPROVED_DECISIONS_PER_GOAL
 
 
 def _check_pending_limit(session: Session, agent: Agent, goal_id: UUID) -> None:

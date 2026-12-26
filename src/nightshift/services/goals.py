@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import select
@@ -6,8 +6,8 @@ from sqlalchemy.orm import Session
 
 from nightshift import limits
 from nightshift.errors import Conflict, NotFound
-from nightshift.models import Agent, DecisionPolicy, EventType, Goal, GoalAgent, GoalStatus, Task, TaskStatus
-from nightshift.services import access, agents, events, validation
+from nightshift.models import Agent, DecisionPolicy, EventType, Goal, GoalAgent, GoalStatus
+from nightshift.services import access, agents, events, tasks, validation
 
 
 def create(
@@ -25,7 +25,7 @@ def create(
         title=validation.text(title, "Title", limits.TITLE),
         definition_of_done=validation.text(definition_of_done, "Definition of done", limits.DEFINITION_OF_DONE),
         constraints=validation.text(constraints, "Constraints", limits.CONSTRAINTS, required=False),
-        deadline=deadline,
+        deadline=_utc(deadline),
         decision_policy=decision_policy,
         created_at=now,
     )
@@ -75,7 +75,7 @@ def update(
     goal.title = validation.text(title, "Title", limits.TITLE)
     goal.definition_of_done = validation.text(definition_of_done, "Definition of done", limits.DEFINITION_OF_DONE)
     goal.constraints = validation.text(constraints, "Constraints", limits.CONSTRAINTS, required=False)
-    goal.deadline = deadline
+    goal.deadline = _utc(deadline)
     goal.decision_policy = decision_policy
     changes = {field: value for field, value in _snapshot(goal).items() if value != before[field]}
     if changes:
@@ -118,24 +118,23 @@ def remove_agent(session: Session, goal_id: UUID, agent_id: UUID, *, now: dateti
     if member is None:
         raise NotFound("That agent isn't on this goal.")
     agent = agents.get(session, agent_id)
-    held = session.scalars(
-        select(Task).where(Task.goal_id == goal_id, Task.claimed_by == agent_id, Task.status == TaskStatus.CLAIMED)
-    )
-    for task in held:
-        task.status = TaskStatus.OPEN
-        task.claimed_by = None
-        task.lease_expires_at = None
-        payload = {"task_id": str(task.id), "title": task.title, "holder": agent.name}
-        events.record(session, goal_id, EventType.TASK_RELEASED, payload, now=now)
+    tasks.release_all(session, goal_id, agent, now=now)
     session.delete(member)
     events.record(session, goal_id, EventType.AGENT_REMOVED, {"agent": agent.name}, now=now)
 
 
+def _utc(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+
 def _snapshot(goal: Goal) -> dict[str, str | None]:
+    deadline = _utc(goal.deadline)
     return {
         "title": goal.title,
         "definition_of_done": goal.definition_of_done,
         "constraints": goal.constraints,
-        "deadline": goal.deadline.isoformat() if goal.deadline else None,
+        "deadline": deadline.isoformat() if deadline else None,
         "decision_policy": str(goal.decision_policy),
     }

@@ -1,17 +1,19 @@
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from nightshift import limits
 from nightshift.clock import format_time
 from nightshift.errors import Conflict, Invalid, NotFound
 from nightshift.models import Agent, EventType, Task, TaskStatus
+from nightshift.quoting import UNTRUSTED_NOTICE, quote, quote_owner
 from nightshift.services import access, events, validation
 
 OPEN_TASKS_IN_ERRORS = 5
+TITLE_CHARS_IN_ERRORS = 80
 
 
 def add(
@@ -19,6 +21,7 @@ def add(
 ) -> Task:
     if agent:
         access.lock_for_agent_write(session, agent, goal_id)
+        _check_unfinished_limit(session, goal_id)
     else:
         access.lock_goal(session, goal_id)
     task = Task(
@@ -57,7 +60,9 @@ def claim(
                 f"{open_tasks_hint(session, task.goal_id, now=now)}"
             )
         event = EventType.TASK_CLAIM_RENEWED
-    elif task.status == TaskStatus.CLAIMED:
+    else:
+        _check_held_limit(session, agent, task.goal_id, now=now)
+    if task.status == TaskStatus.CLAIMED and event == EventType.TASK_CLAIMED:
         payload = _payload(task, holder=_holder_name(session, task), expired_at=_lease(task).isoformat())
         events.record(session, task.goal_id, EventType.LEASE_EXPIRED, payload, now=now, system=True)
 
@@ -121,6 +126,20 @@ def cancel(session: Session, task_id: UUID, *, now: datetime) -> Task:
     return task
 
 
+def release_all(session: Session, goal_id: UUID, agent: Agent, *, now: datetime) -> None:
+    held = session.scalars(
+        select(Task)
+        .where(Task.goal_id == goal_id, Task.claimed_by == agent.id, Task.status == TaskStatus.CLAIMED)
+        .order_by(Task.created_at, Task.id)
+        .execution_options(populate_existing=True)
+    )
+    for task in held.all():
+        task.status = TaskStatus.OPEN
+        task.claimed_by = None
+        task.lease_expires_at = None
+        events.record(session, goal_id, EventType.TASK_RELEASED, _payload(task, holder=agent.name), now=now)
+
+
 def list_for_goal(session: Session, goal_id: UUID) -> list[Task]:
     return list(session.scalars(select(Task).where(Task.goal_id == goal_id).order_by(Task.created_at, Task.id)))
 
@@ -137,8 +156,32 @@ def open_tasks_hint(session: Session, goal_id: UUID, *, now: datetime) -> str:
     claimable = [task for task in list_for_goal(session, goal_id) if is_claimable(task, now=now)]
     if not claimable:
         return "There are no open tasks right now. You can add one with add_task."
-    listed = "; ".join(f"{task.title} ({task.id})" for task in claimable[:OPEN_TASKS_IN_ERRORS])
-    return f"Open tasks: {listed}"
+    listed = "; ".join(
+        f"{(quote if task.created_by else quote_owner)(task.title, TITLE_CHARS_IN_ERRORS)} (task_id: {task.id})"
+        for task in claimable[:OPEN_TASKS_IN_ERRORS]
+    )
+    return f"Open tasks: {listed}. {UNTRUSTED_NOTICE}"
+
+
+def _check_unfinished_limit(session: Session, goal_id: UUID) -> None:
+    unfinished = session.scalar(
+        select(func.count()).where(Task.goal_id == goal_id, Task.status.in_((TaskStatus.OPEN, TaskStatus.CLAIMED)))
+    )
+    if unfinished and unfinished >= limits.UNFINISHED_TASKS_PER_GOAL:
+        raise Conflict(f"This goal already has {unfinished} unfinished tasks. Finish some before adding more.")
+
+
+def _check_held_limit(session: Session, agent: Agent, goal_id: UUID, *, now: datetime) -> None:
+    held = session.scalar(
+        select(func.count()).where(
+            Task.goal_id == goal_id,
+            Task.claimed_by == agent.id,
+            Task.status == TaskStatus.CLAIMED,
+            Task.lease_expires_at > now,
+        )
+    )
+    if held and held >= limits.HELD_TASKS_PER_AGENT:
+        raise Conflict(f"You already hold {held} tasks on this goal. Finish or release one before claiming another.")
 
 
 def _lock_task(session: Session, agent: Agent, task_id: UUID) -> Task:
@@ -152,7 +195,7 @@ def _lock_task(session: Session, agent: Agent, task_id: UUID) -> Task:
 
 def _lease(task: Task) -> datetime:
     assert task.lease_expires_at is not None
-    return task.lease_expires_at
+    return task.lease_expires_at.astimezone(UTC)
 
 
 def _holder_name(session: Session, task: Task) -> str:
