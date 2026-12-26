@@ -34,7 +34,7 @@
         {% elif goal.status == "paused" %}This goal is paused. Agents won't act on this until you <a href="/goals/{{ goal.id }}">resume it</a>.
         {% else %}This goal is {{ goal.status }}. Agents won't act on this unless you <a href="/goals/{{ goal.id }}">reopen it</a>.{% endif %}
       </p>
-      <p class="hint keys" aria-hidden="true"><kbd>Ctrl</kbd> or <kbd>⌘</kbd> with <kbd>Enter</kbd> to send</p>
+      <p class="hint keys" aria-hidden="true"><kbd>Enter</kbd> to send, <kbd>Shift</kbd> with <kbd>Enter</kbd> for a new line</p>
     </form>
 </section>
 {% if not before %}{% include "live/chat_poll.html" %}{% endif %}

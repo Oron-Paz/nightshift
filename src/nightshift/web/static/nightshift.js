@@ -160,8 +160,12 @@ document.addEventListener("keydown", (event) => {
       closePopovers();
     }
   }
-  const sends = event.key === "Enter" && (event.metaKey || event.ctrlKey);
-  if (sends && event.target.matches(".composer textarea")) event.target.form.requestSubmit();
+  if (event.key !== "Enter" || event.isComposing || !event.target.matches(".composer textarea")) return;
+  const hasKeyboard = matchMedia("(hover: hover)").matches;
+  if (event.metaKey || event.ctrlKey || (hasKeyboard && !event.shiftKey)) {
+    event.preventDefault();
+    if (!event.repeat) event.target.form.requestSubmit();
+  }
 });
 
 document.addEventListener("click", (event) => {
