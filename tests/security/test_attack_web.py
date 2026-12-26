@@ -100,7 +100,7 @@ class Markup(HTMLParser):
 
 @pytest.mark.parametrize("payload", XSS)
 def test_nothing_an_agent_writes_becomes_markup(owner, mallory, goal, database, clock, payload):
-    pages = ["/", "/inbox", "/inbox/live", "/agents", f"/goals/{goal.id}", f"/goals/{goal.id}/live"]
+    pages = ["/", "/live", "/agents", *(f"/goals/{goal.id}{tab}" for tab in ("", "/live", "/tasks", "/chat"))]
 
     tasks = [mallory.add_task(goal.id, payload, payload) for _ in range(4)]
     for task in tasks[1:]:

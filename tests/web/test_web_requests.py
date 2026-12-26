@@ -24,7 +24,7 @@ def answer_of(database, approval: Approval) -> str | None:
 
 def test_answer_by_tapping_an_option(owner, database, ask):
     approval = ask("Which week?", ["First", "Second & third"])
-    assert 'value="Second &amp; third"' in owner.get("/inbox").text
+    assert 'value="Second &amp; third"' in owner.get("/").text
     owner.post(f"/approvals/{approval.id}/answer", {"choice": "Second & third", "typed": "half a thou"})
     assert answer_of(database, approval) == "Second & third"
 
@@ -36,7 +36,7 @@ def test_answer_by_typing_from_the_goal_page(owner, database, ask):
     assert answer_of(database, approval) == "Any"
 
 
-@pytest.mark.parametrize("back", ["inbox", "goal"])
+@pytest.mark.parametrize("back", ["home", "goal"])
 def test_a_refused_answer_keeps_what_was_typed(owner, ask, back):
     typed = "y" * (limits.ANSWER + 1)
     approval = ask("Which week?")
@@ -49,18 +49,18 @@ def test_a_refused_answer_keeps_what_was_typed(owner, ask, back):
 def test_own_words_are_tucked_away_until_needed(owner, ask):
     approval = ask("Which week?", ["First", "Second"])
     box = f'<details class="more" id="own-{approval.id}" '
-    assert f"{box}>" in owner.get("/inbox").text
+    assert f"{box}>" in owner.get("/").text
     refused = owner.post(f"/approvals/{approval.id}/answer", {"typed": "y" * (limits.ANSWER + 1)})
     assert f"{box}open>" in refused.text
 
 
 def test_requests_say_an_agent_wrote_them(owner, ask):
     approval = ask("Which week?")
-    for path in ("/", "/inbox", f"/goals/{approval.goal_id}"):
+    for path in ("/", f"/goals/{approval.goal_id}"):
         assert "<bdi>Muse</bdi> (agent) has a question" in owner.get(path).text
 
 
-@pytest.mark.parametrize("back", ["inbox", "goal"])
+@pytest.mark.parametrize("back", ["home", "goal"])
 def test_answering_twice_says_so(owner, ask, back):
     approval = ask("Which week?")
     owner.post(f"/approvals/{approval.id}/answer", {"typed": "First"})

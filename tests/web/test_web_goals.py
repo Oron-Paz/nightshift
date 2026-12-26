@@ -5,8 +5,8 @@ from uuid import uuid4
 
 from sqlalchemy import select
 
-from nightshift.models import Event, Goal
-from nightshift.services import approvals, goals, tasks, updates
+from nightshift.models import Goal, GoalStatus, NoteKind
+from nightshift.services import approvals, goals, notes, tasks
 
 GOAL = {"title": "Plan Tahoe", "definition_of_done": "A plan.", "constraints": "Under $400."}
 
@@ -18,15 +18,13 @@ def text_of(page: str) -> str:
 def test_every_page_says_what_to_do_when_empty(owner):
     assert "Start with a goal" in owner.get("/").text
     assert "You have no agents yet" in owner.get("/goals/new").text
-    assert "Nothing is waiting for you" in owner.get("/inbox").text
     assert "Each always-on agent you connect" in owner.get("/agents").text
 
 
 def test_home_shows_progress_and_what_is_missing(owner, database, clock, make_agent, make_goal):
     goal = make_goal()
     page = text_of(owner.get("/").text)
-    assert "No agents are set up" in page
-    assert "No tasks yet" in page
+    assert "You have no agents" in page
     muse, _ = make_agent("Muse")
     with database.transaction() as session:
         goals.add_agent(session, goal.id, muse.id, now=clock())
@@ -35,13 +33,14 @@ def test_home_shows_progress_and_what_is_missing(owner, database, clock, make_ag
         tasks.claim(session, muse, task.id, now=clock())
         tasks.finish(session, muse, task.id, "done", "Found it.", now=clock())
     page = owner.get("/").text
-    assert "No agents are set up" not in page
+    assert "You have no agents" not in page
     assert "1 of 2 tasks done" in text_of(page)
-    assert 'aria-label="Muse: active in 1 of the last 24 hours"' in page
-    assert "Result from Muse (agent)" in text_of(owner.get(f"/goals/{goal.id}").text)
+    assert "Muse (agent) finished Find lodging Found it." in text_of(page)
+    assert "1 task is ready for the next agent that checks in." in text_of(page)
+    assert "Result from Muse (agent)" in text_of(owner.get(f"/goals/{goal.id}/tasks").text)
 
 
-def test_create_goal_approve_decision_and_read_it_in_the_timeline(owner, database, clock, make_agent):
+def test_create_goal_approve_decision_and_read_it_in_the_chat(owner, database, clock, make_agent):
     muse, _ = make_agent("Muse")
     created = owner.post("/goals", {**GOAL, "agent_ids": str(muse.id)})
     assert created.status_code == 200
@@ -51,15 +50,15 @@ def test_create_goal_approve_decision_and_read_it_in_the_timeline(owner, databas
         approvals.propose_decision(session, muse, goal.id, "Book the cabin", "It's the cheapest.", now=clock())
         approval = approvals.list_pending(session)[0]
 
-    assert "1 thing needs you" in owner.get("/").text
-    assert "It&#39;s the cheapest." in owner.get("/inbox").text
+    assert "1 thing needs your answer" in owner.get("/").text
+    assert "It&#39;s the cheapest." in owner.get("/").text
     done = owner.post(f"/approvals/{approval.id}/decision", {"verdict": "approve", "note": "Two nights only."})
     assert "Decision approved." in done.text
-    assert "Nothing is waiting for you" in done.text
+    assert "Nothing needs you right now" in done.text
 
-    page = text_of(owner.get(f"/goals/{goal.id}").text)
-    assert "You approved Book the cabin Two nights only." in page
-    assert "Muse (agent) proposed Book the cabin" in page
+    page = text_of(owner.get(f"/goals/{goal.id}/chat").text)
+    assert "approved Book the cabin Two nights only." in page
+    assert "proposed Book the cabin" in page
     assert "You created the goal Plan Tahoe" in page
 
 
@@ -115,10 +114,11 @@ def test_tasks_show_who_holds_them_and_until_when(owner, database, clock, make_a
     with database.transaction() as session:
         task = tasks.list_for_goal(session, goal.id)[0]
         tasks.claim(session, muse, task.id, 60, now=clock())
-    page = text_of(owner.get(f"/goals/{goal.id}").text)
+    assert "Muse is working on Find lodging ." in text_of(owner.get(f"/goals/{goal.id}").text)
+    page = text_of(owner.get(f"/goals/{goal.id}/tasks").text)
     assert "In progress 1 Find lodging Muse has this until 2026-01-05 10:00 UTC , in 1 h Added by you" in page
     clock.advance(hours=2)
-    assert "Muse ran out of time 1 h ago" in text_of(owner.get(f"/goals/{goal.id}").text)
+    assert "Muse ran out of time 1 h ago" in text_of(owner.get(f"/goals/{goal.id}/tasks").text)
     assert "Cancelled (1)" in owner.post(f"/goals/{goal.id}/tasks/{task.id}/cancel").text
     again = owner.post(f"/goals/{goal.id}/tasks/{task.id}/cancel")
     assert again.status_code == 409
@@ -151,32 +151,39 @@ def test_members_can_be_added_and_removed(owner, make_agent, make_goal):
     assert "isn&#39;t on this goal" in missing.text
 
 
-def test_timeline_pages_through_every_event(owner, database, clock, make_agent, make_goal):
-    muse, _ = make_agent("Muse")
-    goal = make_goal(muse)
-    with database.transaction() as session:
-        for number in range(65):
-            updates.post(session, muse, goal.id, f"Update number {number}.", now=clock())
-        total = len(session.scalars(select(Event)).all())
-    seen, path = [], f"/goals/{goal.id}"
-    while path:
-        page = owner.get(path).text
-        seen += re.findall(r'<p class="sentence">', page)
-        older = re.search(r'href="([^"]+\?before=\d+)#timeline"', page)
-        path = older[1] if older else ""
-    assert len(seen) == total
-    first = owner.get(f"/goals/{goal.id}").text
-    assert first.index("Update number 64.") < first.index("Update number 63.")
-
-
 def test_live_refresh_swaps_only_what_changes(owner, make_agent, make_goal):
     goal = make_goal(make_agent("Muse")[0])
-    live = owner.get(f"/goals/{goal.id}/live").text
-    for section in ("inbox-count", "requests", "activity", "tasks", "decisions", "timeline"):
-        assert re.search(rf'id="{section}"[^>]*hx-swap-oob="true"', live), section
-    assert "<html" not in live
-    assert "What needs doing" not in live
-    assert 'id="timeline"' not in owner.get(f"/goals/{goal.id}/live?before=1").text
+    always = {"waiting-count", "side-goals"}
+    for path, sections in (
+        ("/live", {"announcer", "requests", "goal-list", "latest"}),
+        (f"/goals/{goal.id}/live", {"announcer", "requests", "progress", "latest"}),
+        (f"/goals/{goal.id}/live?tab=tasks", {"tasks", "decisions"}),
+    ):
+        live = owner.get(path).text
+        assert set(re.findall(r'id="([^"]+)"[^>]*hx-swap-oob="true"', live)) == always | sections
+        assert "<html" not in live
+        assert "What needs doing" not in live
+
+
+def test_sidebar_lists_unfinished_goals_and_what_waits(owner, database, clock, make_agent, make_goal):
+    muse, _ = make_agent("Muse")
+    busy, over = make_goal(muse, title="Busy"), make_goal(title="Over")
+    with database.transaction() as session:
+        approvals.ask_owner(session, muse, busy.id, "Which week?", now=clock())
+        goals.set_status(session, over.id, GoalStatus.DONE, now=clock())
+    side = text_of(owner.get("/agents").text.split('id="side-goals"')[1].split("</ul>")[0])
+    assert "Busy 1 waiting for you" in side
+    assert "Over" not in side
+
+
+def test_goal_context_shows_its_own_and_the_shared(owner, database, clock, make_goal):
+    goal, other = make_goal(), make_goal(title="Other")
+    with database.transaction() as session:
+        for title, goal_id in (("Mine", goal.id), ("Shared", None), ("Elsewhere", other.id)):
+            notes.create(session, NoteKind.GUIDE, title, "Text.", goal_id=goal_id, now=clock())
+    page = text_of(owner.get(f"/goals/{goal.id}/context").text)
+    assert page.index("Only for this goal") < page.index("Mine") < page.index("Shared with every goal")
+    assert "Elsewhere" not in page
 
 
 def test_missing_goal_is_explained_to_a_person(owner):

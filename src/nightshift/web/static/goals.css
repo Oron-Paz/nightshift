@@ -6,7 +6,6 @@
   margin-top: 1.25rem;
 }
 
-.needs-you h2::before,
 .requests > h2::before,
 .waiting::before {
   content: "";
@@ -18,7 +17,6 @@
   background: var(--attention-fill);
 }
 
-.needs-you h2::before,
 .requests > h2::before {
   margin-right: 0.5rem;
   vertical-align: 0.1em;
@@ -59,78 +57,54 @@
   color: var(--done);
 }
 
-.needs-you ul,
-.goals ul {
-  margin-top: 0.75rem;
+.goals {
   border: 1px solid var(--line);
   border-radius: var(--round-large);
   box-shadow: var(--lift);
   overflow: hidden;
 }
 
-.needs-you li + li,
 .goals li + li {
   border-top: 1px solid var(--line);
 }
 
-.needs-you a:not(p a) {
-  display: flex;
+.goals a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.8rem;
-  padding: 0.8rem 1rem;
+  gap: 0.5rem 1rem;
+  padding: 0.95rem 1rem;
   text-decoration: none;
 }
 
-.needs-you a:not(p a):hover,
 .goals a:hover {
   background: var(--subtle);
 }
 
-.needs-you a:focus-visible,
 .goals a:focus-visible {
   outline-offset: -2px;
 }
 
-.ask {
-  flex: 1;
-  min-width: 0;
-}
-
-.ask-text {
-  display: -webkit-box;
-  overflow: hidden;
-  font-weight: 500;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.ask .meta {
-  display: block;
-}
-
-.goals-head {
-  display: none;
-}
-
-.goals ul {
-  margin-top: 0;
-}
-
-.goals a {
-  display: grid;
-  grid-template-columns: auto auto 1fr;
+.goals .goal-facts {
+  grid-area: 2 / 1 / auto / -1;
   align-items: center;
-  gap: 0.65rem 1rem;
-  padding: 0.85rem 1rem;
-  text-decoration: none;
 }
 
-.goals a > .goal-name {
-  grid-column: 1 / -1;
+.goals .goal-facts:not(:has(*)) {
+  display: none;
 }
 
 .goal-name {
   min-width: 0;
+}
+
+.goal-doing {
+  display: block;
+  color: var(--muted);
+}
+
+.goals .goal-title {
+  font-size: var(--title);
 }
 
 .goal-title {
@@ -225,107 +199,89 @@ progress::-moz-progress-bar {
   white-space: nowrap;
 }
 
-.goal-updated {
-  justify-self: end;
-  color: var(--muted);
-  font-size: var(--caption);
+#ended {
+  margin-top: 0.75rem;
 }
 
 #ended .goals {
   margin-top: 0.75rem;
 }
 
-.activity header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0 1rem;
-}
-
-.lanes {
-  container-type: inline-size;
-}
-
-.activity ul {
+.latest ol {
   display: grid;
-  gap: 0.7rem;
+  gap: 1.125rem;
+  margin-top: 0.9rem;
+  padding: 0;
+  list-style: none;
 }
 
-.activity li {
+.latest li {
   display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 0.4rem 1rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.75rem;
 }
 
-.lane-name {
+.latest a {
+  text-decoration: none;
+}
+
+.latest a:hover {
+  text-decoration: underline;
+}
+
+.latest .excerpt {
+  display: -webkit-box;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.where .goal-progress {
+  margin-top: 0.6rem;
+}
+
+.about {
+  color: var(--muted);
+}
+
+.page-head + .about {
+  margin-top: 0.4rem;
+}
+
+.about + .goal-columns,
+.about + .shelves,
+.about + .with-aside {
+  margin-top: 1.75rem;
+}
+
+.goal-tabs {
+  display: flex;
+  gap: 1.5rem;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+}
+
+.goal-tabs a {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  min-width: 0;
+  min-height: max(var(--control), 2.5rem);
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
   font-weight: 500;
+  text-decoration: none;
 }
 
-.lane-name .avatar {
-  width: 1.5rem;
-  height: 1.5rem;
-  font-size: 0.625rem;
+.goal-tabs a:hover {
+  color: var(--ink);
 }
 
-.activity li > svg {
-  grid-area: 2 / 1 / auto / -1;
-  display: block;
-  width: 100%;
-  height: 0.75rem;
+.goal-tabs a:focus-visible {
+  outline-offset: -2px;
 }
 
-.activity rect {
-  fill: var(--selected);
-}
-
-.activity .active {
-  fill: var(--who, var(--control-line));
-}
-
-.lane-last {
-  color: var(--muted);
-  font-size: var(--caption);
-  font-variant-numeric: tabular-nums;
-}
-
-.scale {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  column-gap: 1.6%;
-  margin-top: 0.5rem;
-  color: var(--muted);
-  font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.scale :last-child {
-  position: absolute;
-  right: 0;
-}
-
-@container (min-width: 36rem) {
-  .scale {
-    margin-inline: 11rem 7rem;
-  }
-
-  .activity li {
-    grid-template-columns: 10rem minmax(0, 1fr) 6rem;
-  }
-
-  .activity li > svg {
-    grid-area: 1 / 2;
-  }
-
-  .lane-last {
-    text-align: right;
-  }
+.goal-tabs a[aria-current] {
+  border-color: var(--action);
+  color: var(--ink);
 }
 
 .goal-head {
@@ -334,11 +290,6 @@ progress::-moz-progress-bar {
 
 .goal-head .page-head {
   align-items: flex-start;
-}
-
-.goal-head .goal-name {
-  flex: 1 1 0;
-  min-width: min(18rem, 100%);
 }
 
 .goal-head > * + *,
@@ -395,13 +346,7 @@ progress::-moz-progress-bar {
   margin-top: 0.75rem;
 }
 
-.narrow > #requests {
-  margin-top: 0;
-}
 
-h1#requests-title:not(:has(+ .empty)) {
-  margin-bottom: 1.5rem;
-}
 
 fieldset > .blank {
   margin-top: 0.5rem;
@@ -532,8 +477,7 @@ fieldset > .blank {
 }
 
 .request .said figcaption,
-.tasks .said figcaption,
-.timeline .said figcaption {
+.tasks .said figcaption {
   position: absolute;
   clip-path: inset(50%);
 }
@@ -694,8 +638,7 @@ fieldset > .blank {
   border-radius: var(--round-large);
 }
 
-.members li,
-.people li {
+.members li {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -703,14 +646,12 @@ fieldset > .blank {
   padding-block: 0.4rem;
 }
 
-.members p,
-.people p:first-of-type {
+.members p {
   font-weight: 500;
   line-height: 1.4;
 }
 
-.members .meta,
-.people .meta {
+.members .meta {
   display: block;
   font-weight: 400;
 }
@@ -732,14 +673,6 @@ fieldset > .blank {
 
 .inline button {
   min-height: max(var(--control), 2.25rem);
-}
-
-#history h2 {
-  display: inline;
-}
-
-#history > summary {
-  color: var(--ink);
 }
 
 .choices {
@@ -767,44 +700,6 @@ fieldset > .blank {
   height: 1.5rem;
 }
 
-.timeline {
-  margin-top: 0.75rem;
-}
-
-.timeline li {
-  position: relative;
-  display: grid;
-  padding: 0 0 1rem 1.25rem;
-  border-left: 1px solid var(--line);
-  margin-left: 0.25rem;
-}
-
-.timeline .sentence {
-  grid-row: 1;
-}
-
-.timeline li::before {
-  content: "";
-  position: absolute;
-  top: 0.4rem;
-  left: -0.25rem;
-  width: 0.4375rem;
-  height: 0.4375rem;
-  border-radius: 50%;
-  background: var(--field-line);
-  box-shadow: 0 0 0 3px var(--page);
-}
-
-.timeline .by-agent::before {
-  background: var(--who, var(--ink));
-}
-
-.timeline .said,
-.timeline .own-words {
-  margin-top: 0.25rem;
-  color: var(--muted);
-}
-
 .actor {
   font-weight: 600;
 }
@@ -812,7 +707,6 @@ fieldset > .blank {
 @media (max-width: 55.99rem) {
   .tasks .more > summary,
   .board > .more > summary,
-  #history > summary,
   #ended > summary {
     padding-block: 0.75rem;
   }
@@ -821,7 +715,6 @@ fieldset > .blank {
     margin-block: -0.4rem -0.5rem;
   }
 
-  .needs-you p a,
   .pager a {
     display: inline-block;
     padding-block: 0.8rem;
@@ -830,16 +723,8 @@ fieldset > .blank {
 }
 
 @media (max-width: 39.99rem) {
-  .needs-you a .button {
-    display: none;
-  }
-
   .setup .button {
     margin-left: 1.875rem;
-  }
-
-  .ask-text {
-    -webkit-line-clamp: 3;
   }
 }
 
@@ -847,67 +732,11 @@ fieldset > .blank {
   .choices {
     grid-template-columns: 1fr 1fr;
   }
-
-  .timeline li {
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: 1.5rem;
-  }
-
-  .timeline li > .meta {
-    grid-area: 1 / 2;
-  }
-
-  .timeline .said,
-  .timeline .own-words {
-    grid-column: 1;
-  }
-}
-
-@media (min-width: 48rem) {
-  .goals a,
-  .goals-head {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 9.5rem 7rem 5.5rem;
-    align-items: center;
-    gap: 1.5rem;
-  }
-
-  .goals-head {
-    padding: 0 1rem 0.5rem;
-    color: var(--muted);
-    font-size: var(--caption);
-  }
-
-  .goals a > .goal-name {
-    grid-column: auto;
-  }
-
-  .goal-updated {
-    justify-self: start;
-  }
 }
 
 @media (min-width: 64rem) {
-  .goal-columns {
+  .goal-columns:not(.one) {
     grid-template-columns: minmax(0, 1fr) 18rem;
     gap: 3.5rem;
-  }
-}
-
-.lane-name bdi {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-@media (max-width: 23.99rem) {
-  .goals a {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .goal-updated {
-    grid-column: 1 / -1;
-    justify-self: start;
   }
 }

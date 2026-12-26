@@ -1,12 +1,17 @@
 {% import "parts.html" as parts with context %}
 <!doctype html>
-<html lang="en" {% if theme and theme != "system" %}data-theme="{{ theme }}"{% endif %}>
+<html lang="en" {% if theme in ("light", "dark") %}data-theme="{{ theme }}"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  {% if theme in ("light", "dark") %}
+  <meta name="color-scheme" content="{{ theme }}">
+  <meta name="theme-color" content="{{ "#ffffff" if theme == "light" else "#0a0a0a" }}">
+  {% else %}
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+  {% endif %}
   <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "allowScriptTags": false, "historyCacheSize": 0}'>
   <title>{% block title %}Nightshift{% endblock %}</title>
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">

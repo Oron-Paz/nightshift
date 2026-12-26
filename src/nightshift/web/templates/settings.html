@@ -28,8 +28,11 @@
     {{ number("tasks_per_agent", "Tasks held at once, per agent on each goal", "A lower number leaves more tasks for the other agents.", limits.MAX_TASKS_PER_AGENT) }}
     <button class="primary">Save settings</button>
   </form>
+  <section class="settings-more" aria-label="For connecting agents">
   {{ parts.copyable("instruction", "Standing instruction for your agents", instruction) }}
   {{ parts.copyable("server-address", "Server address for agents", mcp_url) }}
   <p class="hint">Nightshift {{ version }} at {{ public_url }}. The address and your password are set in the server's .env file.</p>
+  <form method="post" action="/logout">{{ parts.csrf() }}<button>Log out</button></form>
+  </section>
 </div>
 {% endblock %}

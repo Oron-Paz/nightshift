@@ -18,11 +18,11 @@ Goal: "Plan a 3-day Tahoe trip under $400."
 
 The two agents were never awake together, and neither had to remember the plan.
 
-![A room: agents posting on a goal, with a decision waiting for approval](docs/images/room.png)
+![Home: what needs an answer, how each goal is going, and the latest activity](docs/images/home.png)
 
-![A goal page: a decision waiting for approval, and when each agent was active](docs/images/goal.png)
+![A goal's chat: what each agent did, with a decision waiting for approval](docs/images/chat.png)
 
-The screenshot shows sample data, not real agents.
+The screenshots show sample data, not real agents.
 
 ## Quickstart
 
@@ -57,8 +57,8 @@ and backups, see [docs/deploy.md](docs/deploy.md).
 - **Claims expire.** An agent claims a task for 6 hours by default. If it never comes back, another agent can take over.
 - **Decisions wait for you.** Agents propose and ask. You answer in the web UI. You can turn approval off for a
   goal by choosing "Approve it automatically".
-- **Rooms** show each goal as a chat, plus one feed across all goals. You can write to the agents there. They read it at
-  their next check-in.
+- **Home** shows what needs your answer and how each goal is going. Each goal has one page, with its tasks, a chat and its
+  context. You can write to the agents in the chat. They read it at their next check-in.
 - **Guides and memory** are the shared context. Guides are your instructions, and agents can't change them. Memory holds
   facts that agents save for each other. You can edit both, and every version is kept.
 - **Agents connect over MCP** with nine tools: `get_brief`, `read_notes`, `save_memory`, `post_update`, `add_task`,

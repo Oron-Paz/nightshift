@@ -2,13 +2,13 @@ import re
 from pathlib import Path
 
 from nightshift.services import agents, goals
-from nightshift.web.connecting import STANDING_INSTRUCTION
+from nightshift.web.connecting import standing_instruction
 
 SETUP_GUIDE = Path(__file__).parents[2] / "docs/agents/README.md"
 
 
 def test_the_setup_guide_has_the_same_standing_instruction():
-    assert f"```text\n{STANDING_INSTRUCTION}\n```" in SETUP_GUIDE.read_text()
+    assert f"```text\n{standing_instruction(4)}\n```" in SETUP_GUIDE.read_text()
 
 
 def test_token_is_shown_once_and_never_cached(owner, database, clock):

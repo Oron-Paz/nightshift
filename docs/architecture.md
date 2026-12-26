@@ -8,7 +8,7 @@ where it departs from the plan.
 ```text
 Agents ---------> /mcp         mcp_server/ --+
 Agents' apps ---> /oauth/...   oauth/        +--> services/ --> Postgres
-Owner's browser > /, /rooms .. web/ ---------+
+Owner's browser > /, /goals .. web/ ---------+
                                brief/ reads the state for an agent
 ```
 
@@ -106,11 +106,24 @@ they haven't read. There can be 10 guides and 10 memory notes on a goal, and 10 
 Changes to a goal's notes are events. Shared guides belong to no goal, so changes to them appear only in the note's own
 history.
 
-### Rooms are a view of the events
+### The chat is a view of the events
 
-A room has no messages table. It shows the goal's events as a chat, and a message from the owner is an `update_posted`
-event like any other. The feed across goals re-reads the last 30 event IDs on each refresh, because the goal lock doesn't
-order events from different goals.
+The chat has no messages table. It shows the goal's events, and a message from the owner is an `update_posted` event like
+any other. It's also the full history: minor events in a row are folded, never left out.
+
+### One place for each thing
+
+An earlier version had a goal page, a room for the same goal and an inbox, and the same request appeared in all of them.
+Now a request is answered on Home or on the goal's Overview, and everything about a goal is under that goal.
+
+### Settings
+
+`preferences` holds one row, or none until the owner first saves it. `services/preferences.py` has the defaults. Only
+choices that are safe to change while the server runs belong there. The address, the password and the keys stay in the
+environment.
+
+A new check-in interval changes the standing instruction shown in the app. It can't reach agents that are already
+connected, so the page says to paste the new one.
 
 ### The brief has a target size
 
@@ -131,11 +144,11 @@ Routine events, such as a claim by another agent, appear only as a count under "
 |---|---|
 | The brief has a **Finished tasks** section | A result appeared only once, under "What changed". An agent that joined later, or came back a week later, couldn't build on it |
 | `last_event_offered` on `goal_agents` | It makes "safe to retry" work without asking agents to pass a cursor back, which they may forget |
-| **Limits for each goal** (`limits.py`): an agent can hold 3 tasks and have 3 requests waiting, agents can't push a goal past 50 unfinished tasks, and automatic approval stops after 10 decisions | Attack tests showed that one agent could hold every task, or fill the brief and the owner's inbox |
+| **Limits for each goal** (`limits.py`): an agent can hold 3 tasks and have 3 requests waiting unless the owner changes that in Settings, agents can't push a goal past 50 unfinished tasks, and automatic approval stops after 10 decisions | Attack tests showed that one agent could hold every task, or fill the brief and the owner's Home page |
 | Shorter questions (300 characters) and at most 5 options of 80 characters | Pending requests are never cut from the brief, so they have to be short |
 | `get_brief` returns the brief straight away when an agent has one active goal | It saves a call on every wake-up. Free plans have daily limits |
 | `get_brief` accepts a `task_id` | The brief shortens long results. This shows one task in full without adding another tool |
-| **Guides, memory, rooms** and the tools `read_notes` and `save_memory` | The owner asked to see the agents talk, and to share context that they can edit by hand |
+| **Guides, memory, a chat for each goal** and the tools `read_notes` and `save_memory` | The owner asked to see the agents talk, and to share context that they can edit by hand |
 | Revoking an agent releases its tasks | Otherwise they stayed blocked for up to 48 hours |
 | **OAuth came earlier** than Phase 4 | ChatGPT accepts only OAuth or no sign-in for custom servers. See [agents/README.md](agents/README.md) |
 | Owner login uses Starlette's **SessionMiddleware** | There's one owner, so a signed cookie is enough and no session table is needed. The cookie is tied to the password, so changing the password ends every session |

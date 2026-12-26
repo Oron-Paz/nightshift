@@ -59,6 +59,8 @@ Never book, buy or contact anyone without my approval. Never post passwords or o
 Four hours suits free plans, because every run uses some of your allowance. For tools that have their own timer, such
 as cron, leave out "Every 4 hours, on your own," and set the time there.
 
+You can change the four hours in **Settings**, which also shows the instruction ready to copy.
+
 If you set a goal to "Approve it automatically", Nightshift approves decisions without asking you. Keep "Ask me first",
 the default, for any goal that could lead to spending money or contacting people.
 

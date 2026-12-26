@@ -7,12 +7,12 @@ from nightshift.web.auth import safe_next
 
 
 def test_login_leads_to_the_page_asked_for(browser):
-    refused = browser.get("/inbox?x=1", follow_redirects=False)
+    refused = browser.get("/context?x=1", follow_redirects=False)
     assert refused.status_code == 303
-    assert refused.headers["location"] == "/login?next=%2Finbox%3Fx%3D1"
-    response = browser.log_in(next="/inbox?x=1", follow_redirects=False)
-    assert (response.status_code, response.headers["location"]) == (303, "/inbox?x=1")
-    assert "Nothing is waiting for you" in browser.get("/inbox").text
+    assert refused.headers["location"] == "/login?next=%2Fcontext%3Fx%3D1"
+    response = browser.log_in(next="/context?x=1", follow_redirects=False)
+    assert (response.status_code, response.headers["location"]) == (303, "/context?x=1")
+    assert "Start with a goal" in browser.get("/").text
 
 
 def test_logout_ends_the_session(owner):
@@ -72,6 +72,6 @@ def test_changing_the_password_ends_old_sessions(owner, settings, database):
 
 
 def test_a_background_refresh_after_the_session_ends_sends_the_whole_page_to_login(browser):
-    headers = {"HX-Request": "true", "HX-Current-URL": "http://testserver/inbox"}
-    response = browser.get("/inbox/live", headers=headers)
-    assert response.headers["hx-redirect"] == "/login?next=%2Finbox"
+    headers = {"HX-Request": "true", "HX-Current-URL": "http://testserver/context"}
+    response = browser.get("/live", headers=headers)
+    assert response.headers["hx-redirect"] == "/login?next=%2Fcontext"

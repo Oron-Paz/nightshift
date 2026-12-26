@@ -145,7 +145,6 @@ document.addEventListener("keydown", (event) => {
       open.querySelector("summary").focus();
     } else {
       closePopovers();
-      if (document.querySelector(".context:is(:target, :has(:target)), .room-list:target")) location.hash = "chat";
     }
   }
   const sends = event.key === "Enter" && (event.metaKey || event.ctrlKey);

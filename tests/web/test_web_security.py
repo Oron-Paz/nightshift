@@ -76,9 +76,12 @@ def test_agent_text_is_escaped_everywhere(owner, database, clock):
         note = notes.remember(session, agent, goal.id, XSS[:80], f"kept\n{XSS}", now=clock())
         notes.remember(session, agent, goal.id, XSS[1:80], f"kept\nnew {XSS}", note_id=note.id, version=1, now=clock())
 
-    goal_pages = [f"/goals/{goal.id}{page}" for page in ("", "/live", "/edit", "/room", "/room/live")]
-    note_pages = [f"/notes/{note.id}{page}" for page in ("", "/edit", "/history", "/history?version=1")]
-    for path in ("/", "/inbox", "/inbox/live", "/agents", "/rooms", "/rooms/live", "/notes", *goal_pages, *note_pages):
+    goal_pages = [
+        f"/goals/{goal.id}{page}"
+        for page in ("", "/live", "/tasks", "/live?tab=tasks", "/edit", "/chat", "/chat/live", "/context")
+    ]
+    note_pages = [f"/context/{note.id}{page}" for page in ("", "/edit", "/history", "/history?version=1")]
+    for path in ("/", "/live", "/agents", "/context", *goal_pages, *note_pages):
         page = owner.get(path).text
         assert "script&gt;alert(1)&lt;/script&gt;" in page, path
         assert "<script>alert" not in page, path
@@ -95,7 +98,7 @@ def test_agent_text_is_marked_as_from_an_agent(owner, database, clock, make_agen
     with database.transaction() as session:
         updates.post(session, muse, goal.id, "Cabins cost $120.", now=clock())
     page = owner.get(f"/goals/{goal.id}").text
-    assert re.search(r"<bdi>Muse</bdi> \(agent\) wrote</figcaption>\s*<blockquote[^>]*>Cabins cost \$120\.", page)
+    assert re.search(r"Muse</bdi> \(agent\) posted an update\s*</a></p>\s*<p[^>]*>Cabins cost \$120\.", page)
 
 
 @pytest.fixture
