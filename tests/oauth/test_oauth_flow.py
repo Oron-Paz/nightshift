@@ -299,18 +299,37 @@ def test_refresh_rotates(owner, database, clock, muse):
 def test_refresh_reuse_revokes_the_family(owner, database, clock, muse):
     client_id, first = connect(owner, muse)
     second = refresh(owner, client_id, first["refresh_token"]).json()
+    clock.advance(seconds=61)
     assert_invalid_grant(refresh(owner, client_id, first["refresh_token"]))
     assert agent_of(database, clock, second["access_token"]) is None
     assert_invalid_grant(refresh(owner, client_id, second["refresh_token"]))
 
 
-def test_concurrent_refreshes_leave_no_live_tokens(owner, database, muse):
+def test_a_refresh_whose_answer_was_lost_can_be_repeated(owner, database, clock, muse):
+    client_id, first = connect(owner, muse)
+    lost = refresh(owner, client_id, first["refresh_token"]).json()
+    clock.advance(seconds=30)
+    second = refresh(owner, client_id, first["refresh_token"]).json()
+    assert agent_of(database, clock, second["access_token"]) == "Muse"
+    assert agent_of(database, clock, lost["access_token"]) is None
+    assert refresh(owner, client_id, second["refresh_token"]).status_code == 200
+
+
+def test_an_old_refresh_token_is_refused_once_the_new_one_was_used(owner, database, clock, muse):
+    client_id, first = connect(owner, muse)
+    second = refresh(owner, client_id, first["refresh_token"]).json()
+    third = refresh(owner, client_id, second["refresh_token"]).json()
+    assert_invalid_grant(refresh(owner, client_id, first["refresh_token"]))
+    assert agent_of(database, clock, third["access_token"]) is None
+
+
+def test_concurrent_refreshes_leave_one_live_connection(owner, database, clock, muse):
     client_id, tokens = connect(owner, muse)
     with ThreadPoolExecutor(4) as pool:
         responses = list(pool.map(lambda _: refresh(owner, client_id, tokens["refresh_token"]), range(4)))
-    assert sorted(response.status_code for response in responses) == [200, 400, 400, 400]
-    with database.transaction() as session:
-        assert session.scalar(select(func.count()).select_from(OAuthGrant)) == 0
+    assert [response.status_code for response in responses] == [200] * 4
+    live = [agent_of(database, clock, response.json()["access_token"]) for response in responses]
+    assert sorted(live, key=str) == ["Muse", None, None, None]
 
 
 def test_revoked_agent_loses_access_at_once(owner, database, clock, muse):

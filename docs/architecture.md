@@ -221,6 +221,9 @@ The app sends the owner to a consent page. The owner logs in, chooses which agen
 gets a token for that agent only. OAuth is another way to prove which agent is calling, and gives no extra rights.
 
 - Access tokens last 1 hour. Refresh tokens last 30 days and work once. Using one twice ends that connection.
+  The exception: within a minute, and only while the new refresh token hasn't been used, the app may ask again. The Mac
+  can fall asleep between giving out the tokens and the app receiving them, and the agent would otherwise be locked out
+  until the owner connects it again. The repeated answer replaces the lost one, so only one pair of tokens ever works.
 - All tokens and codes are stored as hashes.
 - PKCE with S256 is required.
 - Replacing an agent's token or revoking the agent also ends its OAuth connections.
