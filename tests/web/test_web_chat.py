@@ -1,4 +1,5 @@
 import html
+import json
 import re
 from urllib.parse import quote
 
@@ -216,3 +217,9 @@ def test_a_draft_is_dropped_only_after_the_message_arrived(owner, make_goal):
     referer = {"Referer": f"http://testserver{chat}"}
     expired = owner.post(chat, {"text": "Lost?"}, headers=referer, follow_redirects=False)
     assert expired.headers["location"] == f"/login?next={quote(chat, safe='')}"
+
+
+def test_a_refresh_that_never_answers_is_given_up(owner, make_goal):
+    page = owner.get(f"/goals/{make_goal().id}/chat").text
+    settings = re.search(r"""name="htmx-config" content='([^']+)'""", page)
+    assert settings and 0 < json.loads(settings[1])["timeout"] <= 15_000
