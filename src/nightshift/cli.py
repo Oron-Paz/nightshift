@@ -10,6 +10,8 @@ from nightshift import migrate
 from nightshift.app import create_app
 from nightshift.config import Settings
 
+SHUTDOWN_SECONDS = 5
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="nightshift")
@@ -30,6 +32,7 @@ def main() -> None:
             workers=1,
             proxy_headers=True,
             forwarded_allow_ips=os.environ.get("NIGHTSHIFT_TRUSTED_PROXIES", "127.0.0.1"),
+            timeout_graceful_shutdown=SHUTDOWN_SECONDS,
         )
 
 
