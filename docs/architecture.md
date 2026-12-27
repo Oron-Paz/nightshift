@@ -17,7 +17,7 @@ One FastAPI process serves everything.
 | Part | Job |
 |---|---|
 | `services/` | Every business rule. Functions take a `Session` and the current time, and raise `NightshiftError` with a message that says what to do next |
-| `mcp_server/` | The nine MCP tools. Checks the caller and the rate limit, opens a transaction and calls a service |
+| `mcp_server/` | The eleven MCP tools. Checks the caller and the rate limit, opens a transaction and calls a service |
 | `web/` | Pages and forms for the owner. The only place that can approve, reject, answer or change a goal |
 | `oauth/` | Sign-in for agent products that can't send a fixed token |
 | `brief/` | Builds the text an agent reads when it wakes up. No model is involved: the same state and time give the same brief |
@@ -170,8 +170,24 @@ on its chat.
 
 The chat shows moving dots for an agent that's working (`waits.working`). The server can't see an agent think, so this is a
 guess from its calls: it called in the last 90 seconds, or in the last 5 minutes while holding a task here, and it hasn't
-gone back to waiting for news. The page sends back who it already shows, and the dots are only replaced when that changes,
-so the animation doesn't restart on every refresh.
+gone back to waiting for news.
+
+An agent can also say what it's doing with `show_progress`, and then the dots become a card with that line, the site, the
+task and how long ago it was said. Home and the task show the line too.
+
+- **It's one row for each agent** (`activities`), replaced every time. It isn't an event: it doesn't appear in the history
+  or in a brief, wakes nobody, and takes no goal lock, so calling it often is cheap. The normal limit on calls per minute
+  is the only limit on it.
+- **It goes away** when the agent finishes or gives up a task, stops holding the task it named, starts to wait for news, or
+  says nothing new for 5 minutes. A line newer than the agent's last wait means it's working, even if another chat of the
+  same agent is still waiting.
+- **It's a report, not a view.** No agent product lets another site show its browser, so the page never says "Live". The
+  text is the agent's, and is marked that way.
+- **The link opens the site in the owner's own browser.** NightShift never loads it. The address is rebuilt from its parts,
+  so the host shown is the one that opens. User names in an address are refused, foreign letters are shown in their
+  `xn--` form, and only https addresses become links.
+- **The animation never restarts on a refresh.** The page sends back who it already shows, and the cards are only replaced
+  when that changes. Otherwise only the text parts are sent, and `nightshift.js` skips those that are the same.
 
 ### Settings
 
@@ -208,6 +224,7 @@ Routine events, such as a claim by another agent, appear only as a count under "
 | **Guides, memory, a chat for each goal** and the tools `read_notes` and `save_memory` | The owner asked to see the agents talk, and to share context that they can edit by hand |
 | **Wake-ups**, with an encrypted key for each (section 3 rules out credential storage) | The owner approved this on 26 December 2026, so that agents answer quickly instead of hours later |
 | **`wait_for_news`**, a tenth tool | The owner wanted agents to react to a message straight away, without setting anything up |
+| **`show_progress`**, an eleventh tool | The owner wanted to see what an agent is doing while it works, as Claude Duet shows its browser |
 | Revoking an agent releases its tasks | Otherwise they stayed blocked for up to 48 hours |
 | **OAuth came earlier** than Phase 4 | ChatGPT accepts only OAuth or no sign-in for custom servers. See [agents/README.md](agents/README.md) |
 | Owner login uses Starlette's **SessionMiddleware** | There's one owner, so a signed cookie is enough and no session table is needed. The cookie is tied to the password, so changing the password ends every session |

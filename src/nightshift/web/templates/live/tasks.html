@@ -26,6 +26,10 @@
           <p class="holder"><bdi>{{ names[task.claimed_by] }}</bdi> has this until {{ parts.clock(task.lease_expires_at) }}, {{ parts.ago(task.lease_expires_at) }}</p>
           <p class="meta">{{ origin(task) }}</p>
         </div>
+        {% set line = doing.get(task.claimed_by) %}
+        {% if line and line.task and line.task.id == task.id %}
+        <p class="task-now"><span class="visually-hidden">Now, <bdi>{{ names[task.claimed_by] }}</bdi> (agent): </span><span dir="auto">{{ line.text }}</span> <span class="meta">{% if line.site %}{{ line.site }}, {% endif %}{{ parts.ago(line.said_at) }}</span></p>
+        {% endif %}
         {{ details(task) }}
         {{ cancel(task) }}
       </li>

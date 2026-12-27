@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from nightshift.context import AppContext
 from nightshift.errors import NightshiftError
 from nightshift.models import DecisionPolicy, DecisionStatus, Goal, GoalStatus, Task, TaskStatus
-from nightshift.services import agents, approvals, goals, notes, preferences, tasks
+from nightshift.services import activity, agents, approvals, goals, notes, preferences, tasks
 from nightshift.web import deadline
 from nightshift.web.forms import FormText, Rejected, redirect, rejected
 from nightshift.web.templating import render_page
@@ -60,6 +60,7 @@ def goal_page(
         pending=pending,
         decisions_by_id={decision.id: decision for decision in decisions},
         resolved=[decision for decision in decisions if decision.status != DecisionStatus.PROPOSED][::-1],
+        doing=activity.lines(session, goal_id, now=now),
         tasks=_group(tasks.list_for_goal(session, goal_id), now),
         rejected=rejected,
         back="goal",

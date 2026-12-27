@@ -61,6 +61,7 @@
 {% if row.goal.status == "paused" %}Paused. Agents won't work on it until you resume it.
 {% elif row.goal.status == "done" %}Finished.
 {% elif row.goal.status == "cancelled" %}Cancelled.
+{% elif row.doing %}<bdi>{{ names[row.doing[0].agent_id] }}</bdi><span class="visually-hidden"> (agent)</span> is working: <q dir="auto">{{ row.doing[0].text }}</q>{% if row.doing | length > 1 %} and {{ row.doing | length - 1 }} more {{ "agent is" if row.doing | length == 2 else "agents are" }} working{% endif %}.
 {% elif row.held %}<bdi>{{ names[row.held[0].claimed_by] }}</bdi> is working on <q dir="auto">{{ row.held[0].title }}</q>{% if row.held | length > 1 %} and {{ row.held | length - 1 }} more {{ "task is" if row.held | length == 2 else "tasks are" }} in progress{% endif %}.
 {% elif not row.members | rejectattr("revoked_at") | list %}No agents are on this goal, so nobody is working on it.
 {% elif row.ready %}{{ row.ready }} {{ "task is" if row.ready == 1 else "tasks are" }} ready for the next agent that checks in.

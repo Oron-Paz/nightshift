@@ -4,7 +4,8 @@
 {% for entry in feed.resolved %}{{ chat.request_state(entry, oob=true) }}{% endfor %}
 {% include "live/waiting_count.html" %}
 {% include "live/side_goals.html" %}
-{% if working_changed %}{% include "live/working.html" %}{% endif %}
+{% if working_changed %}{% include "live/working.html" %}
+{% else %}{% for agent in working %}{{ chat.doing_now(agent, oob=true) }}{{ chat.said_when(agent, oob=true) }}{% endfor %}{% endif %}
 {% include "live/chat_hint.html" %}
 {% include "live/chat_loop.html" %}
 {% include "live/chat_poll.html" %}

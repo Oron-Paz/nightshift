@@ -17,6 +17,8 @@ NOTE_TITLE = 80
 NOTE_BODY = 8000
 NOTES_PER_SHELF = 10
 IDEMPOTENCY_KEY = 100
+DOING = 120
+PAGE = 2000
 PENDING_REQUESTS_PER_AGENT = 3
 HELD_TASKS_PER_AGENT = 3
 CHECK_IN_HOURS = 4
@@ -37,6 +39,7 @@ WAKE_GAP = timedelta(seconds=10)
 LISTENING_FOR = timedelta(minutes=2)
 WORKING_FOR = timedelta(seconds=90)
 WORKING_ON_TASK_FOR = timedelta(minutes=5)
+DOING_SHOWN_FOR = timedelta(minutes=5)
 LONGEST_WAIT = timedelta(days=6)
 WAIT_KEPT = timedelta(days=7)
 IDEMPOTENCY_RETENTION = timedelta(days=7)
