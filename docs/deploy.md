@@ -94,6 +94,8 @@ After a change, run `./nightshift start`.
 - Rate limits live in memory, so the app runs as one process. Don't scale it to several containers.
 - The app believes forwarded client addresses only from the fixed addresses of the Caddy, Tailscale and tunnel
   containers. Anything else that sends `X-Forwarded-For` is ignored.
+- When the app stops, it gives open requests 5 seconds. Docker kills it after 10, and an agent waiting for news could
+  otherwise hold it open for 45.
 - The app container runs as an unprivileged user with a read-only filesystem and no Linux capabilities.
 - The quick tunnel doesn't restart by itself, because it would come back with an address that no longer matches `.env`.
 - Postgres stays on one major version. Moving to a new one needs a backup and a restore into a new volume.

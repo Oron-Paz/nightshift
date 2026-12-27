@@ -5,8 +5,8 @@ from fastapi.testclient import TestClient
 
 from nightshift.app import create_app
 from nightshift.mcp_server import waiting
-from nightshift.models import GoalStatus
-from nightshift.services import goals, preferences, tasks, updates, wakeups
+from nightshift.models import GoalStatus, Wait
+from nightshift.services import goals, preferences, tasks, updates, waits, wakeups
 
 CAPABILITIES = {"extensions": {waiting.TASKS: {}}}
 
@@ -185,3 +185,16 @@ def test_apps_without_background_tasks_get_an_answer_soon(claude, database, cloc
     assert "Nothing new yet" in claude.call("wait_for_news", capabilities={})["content"][0]["text"]
     say(database, clock, team[4])
     assert "Something is new" in claude.call("wait_for_news", capabilities={})["content"][0]["text"]
+
+
+def test_an_app_that_gave_up_on_its_call_can_wait_again(claude, database, clock, monkeypatch, team):
+    with database.transaction() as session:
+        abandoned = waits.start(session, session.merge(team[0]), held=True, now=clock()).id
+    monkeypatch.setattr(waiting, "HOLD_SECONDS", 0.1)
+    monkeypatch.setattr(waiting, "HOLD_CHECK_SECONDS", 0.05)
+    assert "Nothing new yet" in claude.call("wait_for_news", capabilities={})["content"][0]["text"]
+    with database.transaction() as session:
+        assert session.get_one(Wait, abandoned).status == "cancelled"
+    task = claude.wait()["taskId"]
+    assert "already waiting" in claude.call("wait_for_news", capabilities={})["content"][0]["text"]
+    assert status(claude, task) == "working"
