@@ -102,6 +102,10 @@ def start_request(session: Session, client_id: str, data: dict[str, Any], *, now
     return secret
 
 
+def requested_redirect(session: Session, secret: str, *, now: datetime) -> str:
+    return _find_request(session, secret, now=now).data["redirect_uri"]
+
+
 def approve_request(session: Session, secret: str, agent_id: UUID, *, now: datetime) -> tuple[dict[str, Any], str]:
     agent = _lock_agent(session, agent_id)
     if agent is None or agent.revoked_at:
@@ -227,7 +231,7 @@ def _add_grant(
     return secret
 
 
-def _take_request(session: Session, secret: str, *, now: datetime) -> OAuthGrant:
+def _find_request(session: Session, secret: str, *, now: datetime) -> OAuthGrant:
     request = session.scalar(
         select(OAuthGrant)
         .where(
@@ -239,6 +243,11 @@ def _take_request(session: Session, secret: str, *, now: datetime) -> OAuthGrant
     )
     if request is None:
         raise NotFound("This request expired or was already answered. Start again from the app you're connecting.")
+    return request
+
+
+def _take_request(session: Session, secret: str, *, now: datetime) -> OAuthGrant:
+    request = _find_request(session, secret, now=now)
     session.delete(request)
     session.flush()
     return request

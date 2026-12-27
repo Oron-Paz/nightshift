@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from nightshift import limits
 from nightshift.errors import Conflict, NotFound
-from nightshift.models import Agent, GoalAgent, OAuthGrant, Wakeup
+from nightshift.models import Agent, GoalAgent, Invite, OAuthGrant, Wakeup
 from nightshift.services import access, tasks, validation
 
 LAST_SEEN_PRECISION = timedelta(seconds=30)
@@ -39,6 +39,15 @@ def create(session: Session, name: str, kind: str, *, now: datetime) -> tuple[Ag
     except IntegrityError as error:
         raise Conflict(f"An agent named {name} already exists. Pick another name.") from error
     return agent, token
+
+
+def free_name(session: Session, wanted: str) -> str:
+    """The name itself, or the name with the first number no active agent uses."""
+    taken = set(session.scalars(select(Agent.name).where(Agent.revoked_at.is_(None))))
+    name, number = wanted, 2
+    while name in taken:
+        name, number = f"{wanted} {number}", number + 1
+    return name
 
 
 def _free_revoked_name(session: Session, name: str) -> None:
@@ -82,10 +91,18 @@ def rotate_token(session: Session, agent_id: UUID) -> tuple[Agent, str]:
     agent = get(session, agent_id)
     if agent.revoked_at:
         raise Conflict("This agent is revoked. Create a new one instead.")
+    token = replace_token(session, agent)
+    session.execute(delete(Invite).where(Invite.agent_id == agent.id))
+    return agent, token
+
+
+def replace_token(session: Session, agent: Agent) -> str:
+    """End every connection this agent has, and return the only key that works from now on."""
     token = new_token()
     agent.token_hash = hash_secret(token)
+    agent.last_seen_at = None
     session.execute(delete(OAuthGrant).where(OAuthGrant.agent_id == agent.id))
-    return agent, token
+    return token
 
 
 def revoke(session: Session, agent_id: UUID, *, now: datetime) -> Agent:
@@ -97,6 +114,7 @@ def revoke(session: Session, agent_id: UUID, *, now: datetime) -> Agent:
         access.lock_goal(session, goal_id)
         tasks.release_all(session, goal_id, agent, now=now)
     agent.revoked_at = agent.revoked_at or now
+    session.execute(delete(Invite).where(Invite.agent_id == agent.id))
     session.execute(delete(Wakeup).where(Wakeup.agent_id == agent.id))
     session.execute(delete(OAuthGrant).where(OAuthGrant.agent_id == agent.id))
     return agent

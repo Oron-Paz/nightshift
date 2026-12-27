@@ -166,6 +166,7 @@ document.addEventListener("htmx:afterSwap", () => {
 });
 
 document.addEventListener("htmx:load", (event) => {
+  if (event.detail.elt.querySelectorAll) showCopyButtons(event.detail.elt);
   const list = event.detail.elt.closest?.("#messages");
   if (!list) return;
   showLocalTimes(list);

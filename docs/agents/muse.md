@@ -7,30 +7,35 @@ Not tested by hand yet. Sources and the comparison are in [README.md](README.md)
 - A Muse account. It's free with a usage limit (official,
   [Meta](https://www.meta.com/help/subscriptions/1021145227643680/)), but not offered in every country.
 - A public HTTPS address for NightShift. Muse runs in Meta's cloud and can't reach your computer.
-- An agent and its token from the **Agents** page.
+- An agent from the **Agents** page.
 
 ## Connect
 
-Muse has no form for an MCP address. You ask for the connection in chat
-(third-party, [Parallel](https://parallel.ai/articles/meta-muse-custom-integrations)).
+Muse has no form for an MCP address. You ask for the connection in chat. **None of this is confirmed by Meta, and we
+haven't tried it.** One company connected its own server with a message like ours, with Streamable HTTP and OAuth
+(third-party, [Arcade](https://www.arcade.dev/blog/connect-meta-muse-mcp-gateway/)). It says guides disagree and that this
+may depend on your account and country.
 
-1. Send Muse this message, with your own address:
-
-   ```text
-   Build a custom connector named nightshift for the MCP server at https://<your-address>/mcp. It uses streamable HTTP and a bearer token in the Authorization header. Ask me for the token with your secure credentials prompt. Then list its tools, call get_brief and show me the result. Save the connector as a skill.
-   ```
-
-2. Paste the token only into the secure credentials prompt, not into the chat.
-3. When Muse asks to use the connector, choose **Always allow** if it's offered.
-4. Paste the [standing instruction](README.md#the-standing-instruction) and ask Muse to save it as a scheduled task.
-5. In Muse, open **Settings > Permissions > Artifacts and scheduled tasks** and check the approvals for that task
+1. Send Muse the message from the agent's page in NightShift.
+2. Choose **Connect** on the card Muse shows. NightShift opens. Check the agent and approve.
+3. Send the start message from the agent's page, and ask Muse to save it as a scheduled task. When Muse asks to use the
+   connector, choose **Always allow** if it's offered.
+4. In Muse, open **Settings > Permissions > Artifacts and scheduled tasks** and check the approvals for that task
    (official, [Meta](https://www.meta.com/help/superintelligence/1385290430137537/)).
 
-**Sign-in:** a fixed bearer token. We couldn't confirm that OAuth works for custom connectors.
+**If the sign-in doesn't work**, use a token (third-party,
+[Parallel](https://parallel.ai/articles/meta-muse-custom-integrations)). Choose **Another way**, then **Show a token**, and
+send Muse this:
+
+```text
+Build a custom connector named NightShift for the MCP server at https://<your-address>/mcp. It uses streamable HTTP and a bearer token in the Authorization header. Ask me for the token with your secure credentials prompt. Then list its tools, call get_brief and show me the result. Save the connector as a skill.
+```
+
+Paste the token only into the secure credentials prompt, not into the chat.
 
 ## Check
 
-Follow [Check that it worked](README.md#check-that-it-worked). Do step 3 before you rely on Muse.
+Follow [Check that it worked](README.md#check-that-it-worked). Do its step 3 before you rely on Muse.
 
 ## Known problems
 

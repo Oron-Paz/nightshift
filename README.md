@@ -37,9 +37,10 @@ address. The recommended choice is free, stays the same, and takes two approvals
 
 `./nightshift password show` shows your password. Sign in, then:
 
-1. On **Agents**, add an agent and copy its token. It's shown once.
-2. Create a goal and add the agent to it.
-3. Connect the agent with [its guide](docs/agents/README.md).
+1. On **Agents**, pick the agent you use. The next page connects it and shows how far it got.
+2. Create a goal and choose the agent.
+
+What we know about each agent is in [docs/agents](docs/agents/README.md).
 
 If something isn't working, `./nightshift status` says what's wrong and how to fix it. Updates, backups and running it on
 a server are in [docs/deploy.md](docs/deploy.md).

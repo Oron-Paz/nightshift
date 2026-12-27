@@ -14,13 +14,16 @@ def test_the_setup_guide_has_the_same_standing_instruction():
 
 
 def test_token_is_shown_once_and_never_cached(owner, database, clock):
-    response = owner.post("/agents", {"name": "Muse", "kind": "Muse"})
+    owner.post("/agents", {"name": "Muse", "kind": "Muse"})
+    with database.transaction() as session:
+        agent = agents.list_all(session)[0]
+    assert "ns_" not in owner.get(f"/agents/{agent.id}").text
+    response = owner.post(f"/agents/{agent.id}/token")
     token = re.findall(r"ns_[\w-]+", response.text)[0]
     assert response.headers["cache-control"] == "no-store"
-    assert response.url.path == "/agents"
     assert "http://testserver/mcp" in response.text
-    assert "get_brief" in response.text
-    assert "ns_" not in owner.get("/agents").text
+    for path in ("/agents", f"/agents/{agent.id}", f"/agents/{agent.id}/live"):
+        assert "ns_" not in owner.get(path).text
     with database.transaction() as session:
         agent = agents.authenticate(session, token, now=clock())
         assert agent and agent.name == "Muse"
@@ -34,12 +37,19 @@ def test_agents_that_sign_in_never_mention_a_token(owner, kind):
     assert "token" not in page.replace("csrf_token", "").lower()
 
 
-def test_rotating_replaces_the_token(owner, database, clock, make_agent):
+def test_showing_a_token_replaces_the_token(owner, database, clock, make_agent):
     agent, old = make_agent("Muse")
-    new = re.findall(r"ns_[\w-]+", owner.post(f"/agents/{agent.id}/rotate").text)[0]
+    new = re.findall(r"ns_[\w-]+", owner.post(f"/agents/{agent.id}/token").text)[0]
     with database.transaction() as session:
         assert agents.authenticate(session, old, now=clock()) is None
         assert agents.authenticate(session, new, now=clock())
+
+
+def test_signing_out_ends_the_token(owner, database, clock, make_agent):
+    agent, token = make_agent("Muse")
+    assert "Signed out" in owner.post(f"/agents/{agent.id}/rotate").text
+    with database.transaction() as session:
+        assert agents.authenticate(session, token, now=clock()) is None
 
 
 def test_revoking_stops_the_agent(owner, database, clock, make_agent):
@@ -69,7 +79,7 @@ def test_a_refused_agent_keeps_what_was_typed(owner, make_agent):
     assert response.status_code == 409
     assert "already exists" in response.text
     assert 'value="Muse"' in response.text
-    assert "<option selected>Instinct</option>" in response.text
+    assert re.search(r'value="Instinct" required checked', response.text)
 
 
 def test_agents_say_how_many_goals_they_are_on(owner, database, clock, make_agent):

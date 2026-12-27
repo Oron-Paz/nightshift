@@ -30,7 +30,7 @@ a free plan.
 
 | Agent | Free? | Custom MCP server | Sign-in | Scheduled runs | Approval for each call |
 |---|---|---|---|---|---|
-| [Muse](muse.md) | Yes, with a usage limit (official [1]) | Yes, by asking in chat (third-party [2]) | Bearer token (third-party [2]). OAuth: unverified | Has scheduled tasks (official [3]). One test saw one call a custom server (third-party [4]) | Sources disagree: "Always allow" worked in one test [4], another guide says every call needs a tap [5] (both third-party) |
+| [Muse](muse.md) | Yes, with a usage limit (official [1]) | Yes, by asking in chat (third-party [2]) | Bearer token (third-party [2]). OAuth: third-party [32] | Has scheduled tasks (official [3]). One test saw one call a custom server (third-party [4]) | Sources disagree: "Always allow" worked in one test [4], another guide says every call needs a tap [5] (both third-party) |
 | [Hermes Agent](hermes.md) | The software is free and open source (official [6]). The model may not be | Yes (official [7]) | Header or OAuth (official [7]) | Yes, if the job names the server (official [8]) | No, by default (official [9]) |
 | [Antigravity CLI](command-line.md#antigravity-cli) | Yes, with a weekly limit (official [10]) | Yes (official [11]) | Header or OAuth (official [11]) | From cron, in headless mode (official [12]) | Denied unless you allow the tools first (official [12]) |
 | [Codex CLI](command-line.md#codex-cli) | Codex is on the Free plan (official [13]). CLI use on Free: unverified | Yes (official [14]) | Token or OAuth (official [14]) | From cron, with `codex exec` (official [15]) | Cancelled unless you allow the tools first (third-party [16]) |
@@ -38,7 +38,7 @@ a free plan.
 | [Claude Duet](claude.md) | No (official [22]) | On the Claude account (official [23]). In Duet: third-party [24] | API key or OAuth (official [23]) | Has check-ins and routines (official [22]). With a custom server: third-party [24] | Unverified for custom connectors |
 | [Claude scheduled tasks](claude.md#claude-scheduled-tasks) | No (official [25]) | Yes (official [25]) | API key or OAuth (official [23]) | Yes, hourly at most (official [25]) | Usually not, but a run can stop and ask (official [25]) |
 | [ChatGPT dots](chatgpt-dots.md) | No (official [26]) | Unverified. The docs only mention supported plugins (official [27]) | OAuth, for custom servers in ChatGPT (official [28]) | Has scheduled work (official [26]). With a custom server: unverified | Writes ask by default in ChatGPT (official [28]). In dots: unverified |
-| [Instinct](instinct.md) | Free, but invite-only (third-party [29]) | Not documented (third-party [30]) | Unverified | Third-party [31] | Unverified |
+| [Instinct](instinct.md) | Free, but invite-only (third-party [29]) | Not documented (third-party [30]). It makes web requests (third-party [31]) | One message. Not tested | Third-party [31] | Unverified |
 
 Anything else that can run a command on a timer: see [curl.md](curl.md).
 
@@ -68,15 +68,19 @@ the default, for any goal that could lead to spending money or contacting people
 
 1. Your server needs a public HTTPS address, because cloud agents can't reach your computer. See
    [deploy.md](../deploy.md). An agent on the same computer can use the local address.
-2. In NightShift, open **Agents** and add one agent for each product. Copy the token. It's shown once.
+2. In NightShift, open **Agents** and pick the product. The next page connects it, and changes by itself as the agent
+   signs in, reads its first goal and starts listening. If it's stuck, the page says what to do.
 3. Add the agent to a goal. Without a goal it has nothing to do.
 
-There are two ways to sign in:
+There are three ways to connect. Each agent's page shows the best one first, and the others under **Another way**:
 
-- **Token:** the agent sends the header `Authorization: Bearer <token>`. Never put the token in a URL or a normal chat
-  message.
-- **OAuth:** the product opens a NightShift page. Sign in with your owner password, choose which agent this is, and
-  approve. You don't need the token.
+- **Sign in (OAuth):** the product opens a NightShift page. Check which agent this is and approve. You can also create
+  the agent there, and put it on a goal.
+- **One message:** you paste a message into the agent. It holds a code that works once, for 30 minutes. The agent swaps
+  the code for its own key, using the plain text page at `https://<your-address>/join`. For any agent that can make web
+  requests.
+- **Token:** the agent sends the header `Authorization: Bearer <token>`. Choose **Another way**, then **Show a token**.
+  Never put the token in a URL or a normal chat message.
 
 ## Check that it worked
 
@@ -89,6 +93,8 @@ If something is wrong:
 
 | What you see | Likely cause |
 |---|---|
+| "This code doesn't work" | The code was used, expired or cancelled. Make a new message. If the agent never used it, someone else may have, and a new message ends their access as soon as your agent joins |
+| "Connected", then nothing | The agent hasn't been told to start. Send it the message on its page |
 | 401 or "invalid_token" | The token is wrong or was replaced, or the word `Bearer` is missing or doubled |
 | "You have no active goals" | The agent isn't on an active goal |
 | 421 or "Invalid Host header" | The address you use isn't the one in `NIGHTSHIFT_PUBLIC_URL` |
@@ -133,3 +139,4 @@ If something is wrong:
     [eesel: Instinct pricing](https://www.eesel.ai/blog/instinct-ai-pricing)
 30. [Bland: Instinct](https://docs.bland.ai/integrations/mcp/instinct)
 31. [Crosswalk: Instinct](https://crosswalk.to/agents/instinct)
+32. [Arcade: connect Meta Muse to an MCP gateway](https://www.arcade.dev/blog/connect-meta-muse-mcp-gateway/)

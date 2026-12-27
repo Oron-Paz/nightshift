@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% import "parts.html" as parts with context %}
+{% block title %}Connect {{ agent.name }}, NightShift{% endblock %}
+{% macro new_message(label, primary=false) %}
+<form method="post" action="/agents/{{ agent.id }}/invite">{{ parts.csrf() }}<button {% if primary %}class="primary"{% endif %}>{{ label }}</button></form>
+{% endmacro %}
+{% block content %}
+<div class="narrow connect">
+  <header>
+    {{ parts.avatar(agent.name) }}
+    <h1>Connect <bdi>{{ agent.name }}</bdi></h1>
+  </header>
+  {% include "live/connection.html" %}
+  <noscript><p class="hint">Reload this page to see what changed.</p></noscript>
+  {% if token %}
+  <section class="to-connect token-once" aria-labelledby="token-title">
+    <h2 id="token-title">Copy the token now</h2>
+    <p>It's shown only once. Any older token has stopped working.</p>
+    {{ parts.copyable("address-" ~ agent.id, "Server address", mcp_url) }}
+    {{ parts.copyable("header-" ~ agent.id, "Authorization header value", "Bearer " ~ token) }}
+    {{ parts.copyable("token-" ~ agent.id, "Token on its own", token) }}
+  </section>
+  {% elif message %}
+  <section class="to-connect token-once" aria-labelledby="message-title">
+    <h2 id="message-title"><span>Paste this into <bdi>{{ agent.name }}</bdi></span></h2>
+    <p>That's all you do. It works once, until {{ parts.time_only(connection.invite.expires_at) }}, and is shown only now.</p>
+    {{ parts.copyable("message-" ~ agent.id, "Message", message) }}
+  </section>
+  {% elif kind.steps %}
+  <section class="to-connect" aria-labelledby="steps-title">
+    <h2 id="steps-title">Connect it</h2>
+    <ol class="setup-steps">
+      {% for step in steps %}
+      <li>
+        {{ step.text }}
+        {% if step.path or step.link %}{{ parts.way(step, primary=loop.first) }}{% endif %}
+        {% if step.copy %}{{ parts.copyable("step-" ~ loop.index, step.copy_label, step.copy) }}{% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+    {% if kind.steps_note %}<p class="hint">{{ kind.steps_note }}</p>{% endif %}
+  </section>
+  {% else %}
+  <section class="to-connect" aria-labelledby="message-title">
+    <h2 id="message-title">Send it one message</h2>
+    {% if connection.stage == "invited" %}
+    <p>The message you made works until {{ parts.time_only(connection.invite.expires_at) }}. If you lost it, make a new one. The old one then stops working.</p>
+    {% else %}
+    <p>You paste it into <bdi>{{ agent.name }}</bdi>, and it does the rest.</p>
+    {% endif %}
+    {{ new_message("Make a new message" if connection.invite else "Make the message", primary=true) }}
+  </section>
+  {% endif %}
+  {% if not token %}
+  <details class="to-connect more" id="other-ways">
+    <summary>Another way</summary>
+    <div class="other-ways">
+      {% if connection.stage == "invited" %}
+      <div>
+        <p>Sent the message to the wrong place? Cancel it, and its code stops working.</p>
+        <form method="post" action="/agents/{{ agent.id }}/invite/cancel">{{ parts.csrf() }}<button>Cancel the message</button></form>
+      </div>
+      {% endif %}
+      {% if kind.steps %}
+      <div>
+        <p>If it can make web requests, one message is enough.</p>
+        {{ new_message("Make a message") }}
+      </div>
+      {{ parts.copyable("address-" ~ agent.id, "Or add this server address by hand and choose OAuth", mcp_url) }}
+      {% endif %}
+      {% if kind.takes_token %}
+      <div>
+        <p>If it asks for a token, make one here. Never paste a token into a chat.</p>
+        <form method="post" action="/agents/{{ agent.id }}/token">{{ parts.csrf() }}<button>Show a token</button></form>
+      </div>
+      {% endif %}
+    </div>
+  </details>
+  {% endif %}
+  <footer>
+    <a class="button" href="/agents">Back to agents</a>
+    {% if kind.wake %}<a class="hint after-connecting" href="/agents/{{ agent.id }}/wake">It doesn't notice your messages</a>{% endif %}
+  </footer>
+</div>
+{% endblock %}

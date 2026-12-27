@@ -10,6 +10,7 @@
     <ul class="agents">
       {% for agent, kind, goal_count in active %}
       {% set seen = agent.last_seen_at %}
+      {% set connection = connections[agent.id] %}
       <li>
         {{ parts.avatar(agent.name) }}
         <div class="agent-name">
@@ -20,22 +21,15 @@
           <span class="seen {{ "seen-today" if seen and (now - seen).total_seconds() < 86400 }}"><span>{% if seen %}Seen {{ parts.ago(seen) }}{% else %}Hasn't connected yet{% endif %}</span></span>
           <span>{% if goal_count %}On {{ goal_count }} active {{ "goal" if goal_count == 1 else "goals" }}{% else %}No active goals{% endif %}</span>
           {% set wakeup = wakeups.get(agent.id) %}
-          {% if agent.id in listening %}<span>Listening now</span>{% endif %}
+          {% if connection.stage == "listening" %}<span>Listening now</span>{% endif %}
           {% if wakeup %}<a href="/agents/{{ agent.id }}/wake" {% if wakeup.last_problem %}class="wake-failed"{% endif %}>{% if wakeup.last_problem %}Couldn't be woken{% else %}Wakes when you post{% endif %}<span class="visually-hidden">, {{ agent.name }}</span></a>{% endif %}
         </p>
         <div class="actions">
-          <details class="agent-setup {{ "setup-first" if not seen }}" id="setup-{{ agent.id }}" name="setup">
-            <summary>Connect<span class="visually-hidden"> {{ agent.name }}</span></summary>
-            <div class="panel">{% include "setup.html" %}</div>
-          </details>
+          <a class="button {{ "primary" if not connection.has_started }}" href="/agents/{{ agent.id }}">{{ "Status" if connection.has_started else "Connect" if not connection.is_connected else "Start" }}<span class="visually-hidden"> {{ agent.name }}</span></a>
           <details class="menu" id="menu-{{ agent.id }}">
             <summary aria-label="More actions for {{ agent.name }}">{{ parts.icon("more") }}</summary>
             <div>
-              {% if kind.needs_token %}
-              {{ parts.confirm("rotate-" ~ agent.id, "New token", "The old token stops working straight away and this agent has to be connected again.", "/agents/" ~ agent.id ~ "/rotate", "Yes, make a new token") }}
-              {% else %}
-              {{ parts.confirm("rotate-" ~ agent.id, "Sign out", "This agent stops working straight away and has to be connected again.", "/agents/" ~ agent.id ~ "/rotate", "Yes, sign it out") }}
-              {% endif %}
+              {{ parts.confirm("rotate-" ~ agent.id, "Connect again", "This signs the agent out straight away. You then connect it again.", "/agents/" ~ agent.id ~ "/rotate", "Yes, sign it out") }}
               {{ parts.confirm("revoke-" ~ agent.id, "Revoke", "This agent can never connect again. What it wrote stays in the history. This can't be undone.", "/agents/" ~ agent.id ~ "/revoke", "Yes, revoke it") }}
             </div>
           </details>
@@ -44,7 +38,7 @@
       {% endfor %}
     </ul>
     {% else %}
-    <p>Each always-on agent you connect gets its own identity here, so you can see who did what and cut one off without touching the rest. Create the first one below.</p>
+    <p>Pick the agent you already use. The next page connects it.</p>
     {% endif %}
     {% if revoked %}
     <details class="more" id="revoked"><summary>Revoked ({{ revoked | length }})</summary>
@@ -58,15 +52,19 @@
     <form class="stack" method="post" action="/agents">
       {{ parts.csrf() }}
       {{ parts.problem("agent") }}
+      <fieldset>
+        <legend>Which one do you have?</legend>
+        <div class="choices kinds-to-pick">
+          {% for kind in kinds %}
+          <label class="choice"><input type="radio" name="kind" value="{{ kind.name }}" required {% if parts.typed("agent", "kind") == kind.name %}checked{% endif %}>{{ parts.mark(kind.brand, "?") }}<span>{{ kind.name }}</span></label>
+          {% endfor %}
+        </div>
+      </fieldset>
       <div>
-        <label for="name">Name</label>
-        <input id="name" name="name" required maxlength="{{ limits.NAME }}" value="{{ parts.typed("agent", "name") }}" autocomplete="off" {{ parts.describe("agent") }}>
+        <label for="name">Name (optional)</label>
+        <input id="name" name="name" maxlength="{{ limits.NAME }}" value="{{ parts.typed("agent", "name") }}" autocomplete="off" {{ parts.describe("agent") }}>
       </div>
-      <div>
-        <label for="kind">What is it?</label>
-        <select id="kind" name="kind">{% for kind in kinds %}<option {% if rejected and rejected.values.get("kind") == kind.name %}selected{% endif %}>{{ kind.name }}</option>{% endfor %}</select>
-      </div>
-      <button class="primary">Create agent</button>
+      <button class="primary">Continue</button>
     </form>
   </section>
 </div>

@@ -115,6 +115,35 @@ history.
 The chat has no messages table. It shows the goal's events, and a message from the owner is an `update_posted` event like
 any other. It's also the full history: minor events in a row are folded, never left out.
 
+### Joining with one message
+
+Some agents have no setting for an MCP server but can make web requests. The owner pastes one message into them. It holds
+an address and a one-time code, and the agent swaps the code for its own key at `POST /join` (`services/invites.py`). The
+key is the agent's normal token, so it works for every goal the agent is ever given.
+
+- **The code is only accepted in the body of a POST.** The address in the message doesn't contain it. A link preview has
+  nothing to spend, and the code never reaches an access log.
+- **The code is 25 random characters** (about 124 bits), stored as a hash. It lasts 30 minutes and works once. An agent has
+  one code at a time. A new code, a cancel, a sign-out or a revoke ends the old one.
+- **Every refusal reads the same**, and each network gets 20 failed attempts in 15 minutes.
+- **The old key works until the code is used.** Making a message for a connected agent doesn't cut it off.
+- **The message holds the essentials**, including how to work. A careful agent may distrust instructions it finds on a
+  page, but the message comes from its owner. `GET /join` is plain text with requests to copy.
+- **There's no extra approval after the swap.** We considered showing a matching code that the owner approves. It would
+  protect against someone else using a leaked code first. But the code travels in one private message and dies in 30
+  minutes, the owner has usually left the page by then, and comparing codes is the kind of step this replaces. If someone
+  else does use it, the real agent is refused and told to tell the owner, and the next message replaces the stolen key.
+  Until then the thief can do what that agent can do, which never includes approving anything.
+
+### Showing how far an agent got
+
+`services/connections.py` works out one stage from what's already stored: the invite, the last call, the goals the agent
+has read and its waits. The agent's page asks for it every 3 seconds and changes only when the stage does. Each stage has
+one sentence that says what to do next. "Connected, but not started" is a stage of its own, because an app that signs in
+does nothing until someone tells it to.
+
+Signing an agent out clears its last call, so the stages start again.
+
 ### Waiting for news
 
 An agent with nothing left to do calls `wait_for_news`. Every brief ends by saying so, which means the owner has nothing to
@@ -278,6 +307,7 @@ Routine events, such as a claim by another agent, appear only as a count under "
 | **`wait_for_news`**, a tenth tool | The owner wanted agents to react to a message straight away, without setting anything up |
 | **`show_progress`**, an eleventh tool | The owner wanted to see what an agent is doing while it works, as Claude Duet shows its browser |
 | Revoking an agent releases its tasks | Otherwise they stayed blocked for up to 48 hours |
+| **Joining with one message** (`/join`) | Instinct and similar agents have no setting for an MCP server |
 | **OAuth came earlier** than Phase 4 | ChatGPT accepts only OAuth or no sign-in for custom servers. See [agents/README.md](agents/README.md) |
 | Owner login uses Starlette's **SessionMiddleware** | There's one owner, so a signed cookie is enough and no session table is needed. The cookie is tied to the password, so changing the password ends every session |
 | Tables for OAuth and idempotency | The plan needs both features but doesn't list their tables |
@@ -287,6 +317,9 @@ Routine events, such as a claim by another agent, appear only as a count under "
 The app sends the owner to a consent page. The owner logs in, chooses which agent the app is, and approves. The app then
 gets a token for that agent only. OAuth is another way to prove which agent is calling, and gives no extra rights.
 
+- The owner can create the agent on the consent page and put it on goals there. The suggested product comes from the
+  address that receives the access, because an app can call itself anything. The page preselects the unconnected agent
+  whose own page the owner opened last, if the product fits. For an unknown app it otherwise preselects nothing. The owner still approves by hand.
 - Access tokens last 1 hour. Refresh tokens last 30 days and work once. Using one twice ends that connection.
   The exception: within a minute, and only while the new refresh token hasn't been used, the app may ask again. The Mac
   can fall asleep between giving out the tokens and the app receiving them, and the agent would otherwise be locked out

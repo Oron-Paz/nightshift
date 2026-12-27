@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from nightshift.context import AppContext
 from nightshift.models import GoalStatus
-from nightshift.services import agents, approvals, events, goals
+from nightshift.services import agents, approvals, connections, events, goals
 from nightshift.web import progress
 from nightshift.web.forms import Rejected
 from nightshift.web.templating import render_page
@@ -18,6 +18,7 @@ def home_page(
     now = context.now()
     everyone = agents.list_all(session)
     names = {agent.id: agent.name for agent in everyone}
+    connected = connections.by_agent(session, everyone, now=now)
     pending = approvals.list_pending(session)
     waiting = [approval.goal_id for approval in pending]
     rows = [progress.of_goal(session, goal, waiting.count(goal.id), now=now) for goal in goals.list_all(session)]
@@ -32,6 +33,11 @@ def home_page(
         current=[row for row in rows if row.goal.status not in ENDED],
         ended=[row for row in rows if row.goal.status in ENDED],
         has_agents=any(not agent.revoked_at for agent in everyone),
+        unstarted=[
+            (agent, connected[agent.id])
+            for agent in everyone
+            if agent.id in connected and not connected[agent.id].has_started
+        ],
         pending=pending,
         names=names,
         goal_titles={row.goal.id: row.goal.title for row in rows},
