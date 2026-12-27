@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 import itsdangerous
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import select
 from starlette.requests import Request
 
 from nightshift.app import create_app
@@ -454,6 +454,14 @@ def test_unused_registrations_are_bounded(owner, database, clock, muse, monkeypa
     with database.transaction() as session:
         remaining = set(session.scalars(select(OAuthClient.client_id)))
     assert used in remaining and len(remaining) == 2
+
+
+def test_one_stranger_cannot_use_up_all_registrations(settings, database, clock):
+    app = create_app(settings, clock=clock)
+    with TestClient(app, client=("203.0.113.9", 1)) as stranger:
+        answers = [register(stranger).status_code for _ in range(store.MAX_UNUSED_CLIENTS + 1)]
+    assert answers.count(201) == routes.REGISTRATIONS_PER_HOUR
+    assert register(TestClient(app, client=("192.0.2.7", 1))).status_code == 201
 
 
 def test_metadata_document_client(owner, database, clock, muse, monkeypatch):

@@ -227,5 +227,7 @@ gets a token for that agent only. OAuth is another way to prove which agent is c
 - All tokens and codes are stored as hashes.
 - PKCE with S256 is required.
 - Replacing an agent's token or revoking the agent also ends its OAuth connections.
-- Apps can register themselves or use a metadata document URL. NightShift fetches that document only from public IPv4
-  addresses, without redirects, and with limits on size and time.
+- Apps can register themselves, up to 20 times an hour from one network address, or use a metadata document URL. There
+  can be 100 unused registrations, and without the hourly limit one stranger could fill them and keep the owner from
+  connecting anything. NightShift fetches the document only from public IPv4 addresses, without redirects, and with
+  limits on size and time.
