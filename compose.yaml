@@ -12,7 +12,7 @@ services:
     environment:
       POSTGRES_USER: nightshift
       POSTGRES_DB: nightshift
-      POSTGRES_PASSWORD: ${NIGHTSHIFT_DB_PASSWORD:?is not set. Run ./scripts/init.sh to create .env}
+      POSTGRES_PASSWORD: ${NIGHTSHIFT_DB_PASSWORD:?is not set. Run ./nightshift start to create .env}
     volumes:
       - db:/var/lib/postgresql/data
     networks: [backend]
@@ -30,10 +30,10 @@ services:
     build: .
     init: true
     environment:
-      NIGHTSHIFT_DATABASE_URL: postgresql+psycopg://nightshift:${NIGHTSHIFT_DB_PASSWORD:?is not set. Run ./scripts/init.sh to create .env}@db:5432/nightshift
+      NIGHTSHIFT_DATABASE_URL: postgresql+psycopg://nightshift:${NIGHTSHIFT_DB_PASSWORD:?is not set. Run ./nightshift start to create .env}@db:5432/nightshift
       NIGHTSHIFT_PUBLIC_URL: ${NIGHTSHIFT_PUBLIC_URL:-http://localhost:8000}
-      NIGHTSHIFT_OWNER_PASSWORD: ${NIGHTSHIFT_OWNER_PASSWORD:?is not set. Run ./scripts/init.sh to create .env}
-      NIGHTSHIFT_SECRET_KEY: ${NIGHTSHIFT_SECRET_KEY:?is not set. Run ./scripts/init.sh to create .env}
+      NIGHTSHIFT_OWNER_PASSWORD: ${NIGHTSHIFT_OWNER_PASSWORD:?is not set. Run ./nightshift start to create .env}
+      NIGHTSHIFT_SECRET_KEY: ${NIGHTSHIFT_SECRET_KEY:?is not set. Run ./nightshift start to create .env}
       NIGHTSHIFT_RATE_LIMIT_PER_MINUTE: ${NIGHTSHIFT_RATE_LIMIT_PER_MINUTE:-60}
       NIGHTSHIFT_TRUSTED_PROXIES: ${NIGHTSHIFT_SUBNET_PREFIX:-10.83.83}.3,${NIGHTSHIFT_SUBNET_PREFIX:-10.83.83}.4,${NIGHTSHIFT_SUBNET_PREFIX:-10.83.83}.5
     ports:
