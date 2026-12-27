@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% import "parts.html" as parts with context %}
+{% block title %}Search, NightShift{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Search</h1></div>
+<form class="search" action="/search" role="search">
+  <label class="visually-hidden" for="q">Words in a message</label>
+  <input id="q" name="q" type="search" value="{{ wanted }}" maxlength="{{ limits.SEARCH }}" placeholder="Words in a message" autocomplete="off" autofocus
+    hx-get="/search" hx-trigger="input changed delay:150ms, search" hx-select="#results" hx-target="#results" hx-swap="outerHTML" hx-replace-url="true" hx-sync="this:replace">
+  <noscript><button class="primary">Search</button></noscript>
+</form>
+<div id="results">
+{% if found %}
+<p class="meta" role="status">{% if found | length == limits.SEARCH_RESULTS %}The newest {{ found | length }} messages{% else %}{{ found | length }} {{ "message" if found | length == 1 else "messages" }}{% endif %}</p>
+<ol class="found">
+  {% for hit in found %}
+  {% set entry = hit.entry %}
+  <li>
+    {{ parts.avatar(entry.actor) }}
+    <div>
+      <p class="meta"><span><bdi class="actor">{{ entry.actor }}</bdi>{% if entry.by_agent %} (agent){% endif %}</span> {{ parts.clock(entry.at) }}</p>
+      <a href="/goals/{{ entry.goal_id }}/chat?before={{ entry.id + 1 }}#event-{{ entry.id }}" dir="auto">{% if entry.subject %}{{ entry.before | capitalize }} {{ entry.subject }}{% else %}{% for text, matches in hit.excerpt %}{% if matches %}<mark>{{ text }}</mark>{% else %}{{ text }}{% endif %}{% endfor %}{% endif %}</a>
+      {% if entry.subject and hit.excerpt %}<p dir="auto">{% for text, matches in hit.excerpt %}{% if matches %}<mark>{{ text }}</mark>{% else %}{{ text }}{% endif %}{% endfor %}</p>{% endif %}
+      <p class="meta"><bdi>{{ goal_titles[entry.goal_id] }}</bdi></p>
+    </div>
+  </li>
+  {% endfor %}
+</ol>
+{% elif wanted %}
+<p class="empty" role="status">No message matches. Try fewer words, or part of one.</p>
+{% endif %}
+</div>
+{% endblock %}

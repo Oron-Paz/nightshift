@@ -95,7 +95,7 @@ def test_each_page_gets_one_card_and_there_are_only_a_few():
 @pytest.mark.parametrize(
     ("url", "path"),
     [
-        ("https://a.example/hotel/us/monterey-hostel.html?aid=1", "hotel / us / monterey hostel"),
+        ("https://a.example/hotel/us/monterey-hostel.html?aid=1", "monterey hostel"),
         ("https://a.example/caf%C3%A9_au+lait/", "café au lait"),
         ("https://a.example/%E2%80%AEgnp.exe", "gnp.exe"),
         ("https://a.example/", ""),

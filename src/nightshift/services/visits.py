@@ -6,7 +6,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from nightshift import limits
-from nightshift.models import ActorType, Approval, ApprovalStatus, Event, EventType, OwnerVisit
+from nightshift.models import ActorType, Event, EventType, OwnerVisit
 
 ONLY_ROW = 1
 
@@ -14,7 +14,6 @@ ONLY_ROW = 1
 @dataclass(frozen=True)
 class Absence:
     left_at: datetime
-    waiting: list[Approval]
     events: list[Event]
 
 
@@ -38,17 +37,6 @@ def recap(session: Session, *, now: datetime) -> Absence | None:
         return None
     absence = Absence(
         left_at=visit.left_at,
-        waiting=list(
-            session.scalars(
-                select(Approval)
-                .where(
-                    Approval.status == ApprovalStatus.PENDING,
-                    Approval.created_at > visit.left_at,
-                    Approval.created_at <= visit.returned_at,
-                )
-                .order_by(Approval.created_at, Approval.id)
-            )
-        ),
         events=list(
             session.scalars(
                 select(Event)
@@ -62,7 +50,7 @@ def recap(session: Session, *, now: datetime) -> Absence | None:
             )
         ),
     )
-    if not (absence.waiting or absence.events):
+    if not absence.events:
         return None
     visit.recap_until = visit.recap_until or now + limits.RECAP_SHOWN_FOR
     return absence

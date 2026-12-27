@@ -139,6 +139,29 @@ def answer_question(session: Session, approval_id: UUID, answer: str, *, now: da
     return approval
 
 
+def answer_with_message(
+    session: Session, goal_id: UUID, text: str, *, approval_id: UUID | None, addressed: Sequence[UUID], now: datetime
+) -> Approval | None:
+    """Without an approval_id, a message answers the newest question from an agent it's for."""
+    if approval_id:
+        approval = _lock_pending(session, approval_id)
+        if approval.goal_id != goal_id or approval.decision_id is not None:
+            raise NotFound("No such question.")
+    else:
+        asked = [
+            approval
+            for approval in list_pending(session, goal_id)
+            if approval.decision_id is None and (not addressed or approval.requested_by in addressed)
+        ]
+        if not asked:
+            return None
+        approval = asked[-1]
+    approval.answer = text if len(text) <= limits.ANSWER else f"{text[: limits.ANSWER - 1]}…"
+    approval.status = ApprovalStatus.ANSWERED
+    approval.resolved_at = now
+    return approval
+
+
 def list_pending(session: Session, goal_id: UUID | None = None) -> list[Approval]:
     query = select(Approval).where(Approval.status == ApprovalStatus.PENDING).order_by(Approval.created_at, Approval.id)
     if goal_id:

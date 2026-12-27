@@ -1,4 +1,4 @@
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -27,8 +27,8 @@ class Call:
     def once(self, tool: str, key: str | None, request: dict[str, Any], action: Callable[[], str]) -> str:
         return idempotency.run(self.session, self.agent, key, {"tool": tool, **request}, action, now=self.now)
 
-    def wake_others(self, goal_id: UUID) -> None:
-        self.rings.extend(wakeups.start_for_goal(self.session, goal_id, by=self.agent, now=self.now))
+    def wake_others(self, goal_id: UUID, to: Sequence[UUID] = ()) -> None:
+        self.rings.extend(wakeups.start_for_goal(self.session, goal_id, by=self.agent, to=to, now=self.now))
 
 
 class Calls:

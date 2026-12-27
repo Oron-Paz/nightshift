@@ -1,0 +1,1 @@
+<p id="seen" class="seen" {% if oob %}hx-swap-oob="true"{% endif %}>{% if seen_by %}Seen by {% for agent in seen_by %}{% if not loop.first %}{{ " and " if loop.last else ", " }}{% endif %}<bdi>{{ agent.name }}</bdi>{% endfor %}{% endif %}</p>

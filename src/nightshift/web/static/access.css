@@ -345,7 +345,7 @@
 .token-once .copyable:not(.copyable + .copyable) button,
 .connection .copyable button {
   border-color: transparent;
-  background: var(--action);
+  background: var(--action-fill);
   color: var(--on-action);
 }
 

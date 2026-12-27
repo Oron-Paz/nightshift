@@ -1,9 +1,11 @@
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import partial
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Form, Request, Response
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from nightshift import waking
@@ -17,6 +19,7 @@ from nightshift.services import (
     connections,
     events,
     goals,
+    mentions,
     previews,
     updates,
     waits,
@@ -73,6 +76,7 @@ def chat_page(
         tab="chat",
         goal=goal,
         working=working,
+        seen_by=[agent for agent in updates.seen_by(session, goal_id) if agent not in working],
         doing=doing,
         screenshots=screenshots,
         working_key=working_key,
@@ -84,6 +88,7 @@ def chat_page(
         listening=[agent for agent in members if agent.id in awake],
         unstarted=[agent for agent in members if not connected[agent.id].has_started],
         names=names,
+        members=members,
         feed=_feed(partial(events.timeline, session, goal_id), names, before=before, after=after),
         before=before,
         pending=pending,
@@ -109,7 +114,7 @@ def _feed(fetch: Fetch, names: dict[UUID, str], *, before: int | None, after: in
         rows = entries
     return Feed(
         rows=rows,
-        resolved=[entry for entry in entries if after is not None and entry.is_verdict],
+        resolved=[entry for entry in entries if after is not None and (entry.is_verdict or entry.is_reply)],
         earlier=found[-1].id if more else None,
         latest=max([after or 0, *(event.id for event in found)]),
     )
@@ -150,13 +155,22 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
         return Response(data, media_type=media_type, headers={"Cache-Control": "private, max-age=86400"})
 
     @router.post("/goals/{goal_id:uuid}/chat")
-    def post_message(request: Request, goal_id: UUID, background: BackgroundTasks, text: FormText = "") -> Response:
+    def post_message(
+        request: Request,
+        goal_id: UUID,
+        background: BackgroundTasks,
+        text: FormText = "",
+        answers: Annotated[UUID | None, Form()] = None,
+    ) -> Response:
         try:
             with context.database.transaction() as session:
-                updates.post_as_owner(session, goal_id, text, now=context.now())
-                rings = wakeups.start_for_goal(session, goal_id, now=context.now())
+                message = updates.post_as_owner(session, goal_id, text, answers=answers, now=context.now())
+                event_id = message.id
+                rings = wakeups.start_for_goal(session, goal_id, to=mentions.addressed(message), now=context.now())
         except NightshiftError as error:
             with context.database.transaction() as session:
                 return chat_page(context, request, session, goal_id, rejected=rejected("message", error, text=text))
         waking.ring_later(context, background, rings)
+        if request.headers.get("accept") == "application/json":
+            return JSONResponse({"id": event_id})
         return redirect(request, f"/goals/{goal_id}/chat?sent=1")

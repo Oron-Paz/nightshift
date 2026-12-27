@@ -17,12 +17,12 @@
   <div class="pick{{ " is-recommended" if choice.recommended }}">
     {% if has_pictures %}<span class="link-picture" aria-hidden="true">{% if card and card.picture %}<img src="{{ card.picture }}" alt="" loading="lazy" decoding="async">{% else %}{{ choice.name[0] }}{% endif %}</span>{% endif %}
     <div class="pick-words">
-      {% if choice.recommended %}<p class="pick-tag">Recommended</p>{% endif %}
       <h4 id="pick-{{ approval.id }}-{{ loop.index0 }}" dir="auto">{{ choice.name }}</h4>
-      <p class="pick-fact" dir="auto">{{ choice.fact }}</p>
+      {% if choice.recommended %}<p class="pick-tag">Recommended</p>{% endif %}
       <p class="pick-why" dir="auto">{{ choice.why }}</p>
       {% if choice.link %}<a href="{{ choice.link }}" target="_blank" rel="noopener noreferrer nofollow">{{ choice.link | host }}<span class="visually-hidden">, opens in a new tab</span></a>{% endif %}
     </div>
+    <p class="pick-fact" dir="auto">{{ choice.fact }}</p>
     <button {% if choice.recommended %}class="primary"{% endif %} name="pick" value="{{ loop.index0 }}" aria-describedby="pick-{{ approval.id }}-{{ loop.index0 }}">Pick this</button>
   </div>
   {% endfor %}
@@ -34,8 +34,10 @@
 <article class="request" id="request-{{ approval.id }}">
   <header>
     {{ parts.avatar(name) }}
-    <h3><bdi>{{ name }}</bdi> (agent) {% if decision and decision.choices %}wants you to pick one{% elif decision %}wants your approval{% else %}has a question{% endif %}</h3>
-    <p class="meta">{% if goal_titles %}<a href="/goals/{{ approval.goal_id }}"><bdi>{{ goal_titles[approval.goal_id] }}</bdi></a>, {% endif %}{{ parts.ago(approval.created_at) }}</p>
+    <div class="from">
+      <h3><bdi>{{ name }}</bdi> (agent) {% if decision and decision.choices %}wants you to pick one{% elif decision %}wants your approval{% else %}has a question{% endif %}</h3>
+      <p class="meta">{% if goal_titles %}<a href="/goals/{{ approval.goal_id }}"><bdi>{{ goal_titles[approval.goal_id] }}</bdi></a>, {% endif %}{{ parts.ago(approval.created_at) }}</p>
+    </div>
   </header>
   <figure class="said">
     <figcaption><bdi>{{ name }}</bdi> (agent) wrote</figcaption>
@@ -67,11 +69,13 @@
         <textarea id="note-{{ approval.id }}" name="note" rows="2" maxlength="{{ limits.ANSWER }}" {{ parts.describe(key) }}>
 {{ parts.typed(key, "note") }}</textarea>
       </details>
-      <button name="verdict" value="reject">Reject</button>
-      <button class="primary" name="verdict" value="approve">Approve</button>
+      <div class="rail">
+        <button name="verdict" value="reject">Reject</button>
+        <button class="primary" name="verdict" value="approve">Approve</button>
+      </div>
     </div>
     {% elif approval.options %}
-    <fieldset>
+    <fieldset class="rail">
       <legend>Pick an answer to send it</legend>
       <div class="options">{% for option in approval.options %}<button name="choice" value="{{ option }}" dir="auto">{{ option }}</button>{% endfor %}</div>
     </fieldset>

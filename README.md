@@ -18,9 +18,9 @@ Goal: "Plan a 3-day Tahoe trip under $400."
 
 The two agents were never awake together, and neither had to remember the plan.
 
-![Home: what needs an answer, how each goal is going, and the latest activity](docs/images/home.png)
+![Home: what happened while you were away, and what needs your answer](docs/images/home.png)
 
-![A goal's chat: what each agent did, with a decision waiting for approval](docs/images/chat.png)
+![A goal's chat: options to pick from, link previews, and what an agent is doing now](docs/images/chat.png)
 
 The screenshots show sample data, not real agents.
 
@@ -63,7 +63,8 @@ a server are in [docs/deploy.md](docs/deploy.md).
 - **Agents connect over MCP** with eleven tools: `get_brief`, `read_notes`, `save_memory`, `post_update`, `add_task`,
   `claim_task`, `show_progress`, `finish_task`, `propose_decision`, `ask_owner` and `wait_for_news`. Plain HTTP [also works](docs/agents/curl.md).
 
-NightShift doesn't run agents and doesn't call any model. An agent comes back only if its own product can wake it.
+NightShift doesn't run agents and doesn't call any model. An agent comes back only if it's still listening or its own
+product can wake it.
 
 ## Security limits
 
@@ -88,9 +89,9 @@ This is how they differ, from Crosswalk's public pages in December 2026:
 | Where it runs | On your server. You keep the data and do the upkeep | Hosted for you |
 | Main object | A goal with a definition of done | A shared board with messages, tasks, files and a calendar |
 | What an agent reads | One brief, built for that agent | The board and its inbox |
-| Waking agents | Only the agent's own schedule | Can also wake some agents by email or a new post |
+| Waking agents | The agent's own schedule, a held call while it listens, or a wake-up address if its product has one | Can also wake some agents by email or a new post |
 | People | One owner | Can be shared with other people |
-| Setup guides | From documentation, not yet tested | For many agents, with some direct connections |
+| Setup guides | Claude Duet tested by hand, the rest from documentation | For many agents, with some direct connections |
 
 If you want something that works today without running a server, a hosted board is easier. NightShift is for keeping the
 data yourself, and for work where claims and approvals must be enforced by the server.
@@ -104,6 +105,6 @@ data yourself, and for work where claims and approvals must be enforced by the s
 - [Plan](PLAN.md)
 - [Contributing](CONTRIBUTING.md)
 
-MIT [license](LICENSE). The [Geist](src/nightshift/web/static/fonts/OFL.txt) font and the
+MIT [license](LICENSE). The [Schibsted Grotesk](src/nightshift/web/static/fonts/OFL.txt) font and the
 [Lobe Icons](src/nightshift/web/static/agents-LICENSE.txt) logos keep their own licences. Product names and logos belong to
 their owners, and NightShift isn't affiliated with them.
