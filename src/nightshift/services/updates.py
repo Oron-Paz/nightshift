@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from nightshift import limits
 from nightshift.errors import Conflict, NotFound
 from nightshift.models import ActorType, Agent, Event, EventType, GoalAgent, Task
-from nightshift.services import access, events, mentions, previews, validation
+from nightshift.services import access, approvals, events, mentions, previews, validation
 
 SPOKEN = (
     EventType.UPDATE_POSTED,
@@ -26,10 +26,15 @@ OWNER_DECIDES = (
 )
 
 
-def post_as_owner(session: Session, goal_id: UUID, text: str, *, now: datetime) -> Event:
+def post_as_owner(session: Session, goal_id: UUID, text: str, *, answers: UUID | None = None, now: datetime) -> Event:
     access.lock_goal(session, goal_id)
     text = validation.text(text, "Message", limits.UPDATE_TEXT)
-    return _record(session, goal_id, {"text": text}, now=now)
+    payload: dict[str, Any] = {"text": text}
+    addressed = mentions.find(session, goal_id, text)
+    question = approvals.answer_with_message(session, goal_id, text, approval_id=answers, addressed=addressed, now=now)
+    if question:
+        payload |= {"approval_id": str(question.id), "reply_to": question.question}
+    return _record(session, goal_id, payload, now=now)
 
 
 def post(

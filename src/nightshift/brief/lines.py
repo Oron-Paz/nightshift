@@ -87,6 +87,8 @@ class Lines:
                 about = f" about {self._event_title(event)}" if "task_id" in payload else ""
                 show = quote if event.actor_id else quote_owner
                 how = "posted to disagree" if payload.get("disagrees") else "posted"
+                if "reply_to" in payload:
+                    how = f"answered {quote(payload['reply_to'], self._limit(POINTER_CHARS))}"
                 said = show(payload["text"], self._limit(FINDING_CHARS))
                 return f"{who} {how}{self._to(payload)}{about}: {said}"
             case EventType.TASK_DONE:

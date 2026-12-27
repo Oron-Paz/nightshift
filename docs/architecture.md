@@ -220,6 +220,11 @@ A message appears in the chat as soon as it's sent, and `nightshift.js` saves it
 replaces it. If the server refuses, the form is sent the ordinary way, so its page can say why. If the server can't be
 reached, the text goes back in the box. Without JavaScript the form works as before.
 
+The owner answers in the chat too. Suggested answers, options, Approve and Reject are buttons under the message. A chat
+message, typed or from a suggested answer, answers a question: the one whose button was pressed, or else the newest one
+from an agent the message is for. It's one event, `update_posted`, with the question in `reply_to`. A typed message never
+approves or rejects a decision. That always takes a button.
+
 An agent can also say what it's doing with `show_progress`, and then the dots become a card with that line, the site, the
 task and how long ago it was said. Home and the task show the line too.
 

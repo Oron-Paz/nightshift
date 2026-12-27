@@ -111,37 +111,71 @@ function showSending(text) {
   return bubble;
 }
 
-async function sendMessage(form) {
+function post(form, button) {
+  const action = button?.getAttribute("formaction") ?? form.getAttribute("action");
+  const headers = { Accept: "application/json" };
+  const body = new FormData(form, button);
+  return fetch(action, { method: "POST", body, headers, redirect: "manual" }).catch(() => null);
+}
+
+function recover(form, button, response) {
+  if (response) {
+    form.dataset.plain = "";
+    form.requestSubmit(button);
+    return;
+  }
+  const problem = document.createElement("p");
+  problem.className = "problem";
+  problem.setAttribute("role", "alert");
+  problem.textContent = "Not sent, because NightShift couldn't be reached. Check your connection, then send it again.";
+  document.querySelector(".composer").prepend(problem);
+}
+
+async function showMessage(sending, text) {
+  const bubble = showSending(text.trim());
+  const response = await sending;
+  const saved = response?.ok && (await response.json().catch(() => null));
+  if (!saved) {
+    bubble.remove();
+    return false;
+  }
+  const id = `event-${saved.id}`;
+  if (document.getElementById(id)) bubble.remove();
+  else bubble.id = id;
+  bubble.classList.replace("is-sending", "is-sent");
+  return true;
+}
+
+async function sendTyped(form) {
   const field = form.elements.text;
   const text = field.value;
-  const body = new FormData(form);
-  const bubble = showSending(text.trim());
-  form.querySelector(".problem")?.remove();
+  const sending = post(form);
   field.value = field.defaultValue = "";
   field.focus();
-  const headers = { Accept: "application/json" };
-  const response = await fetch(form.action, { method: "POST", body, headers }).catch(() => null);
-  const saved = response?.ok && (await response.json().catch(() => null));
-  if (saved) {
-    const id = `event-${saved.id}`;
-    if (document.getElementById(id)) bubble.remove();
-    else bubble.id = id;
-    bubble.classList.replace("is-sending", "is-sent");
+  if (await showMessage(sending, text)) {
     const key = `draft:${form.action}`;
     if (field.value) sessionStorage.setItem(key, field.value);
     else sessionStorage.removeItem(key);
     htmx.trigger("#chat-poll", "sent");
     return;
   }
-  bubble.remove();
   field.value = [text, field.value].filter(Boolean).join("\n");
   field.dispatchEvent(new Event("input"));
-  if (response) return HTMLFormElement.prototype.submit.call(form);
-  const problem = document.createElement("p");
-  problem.className = "problem";
-  problem.setAttribute("role", "alert");
-  problem.textContent = "Not sent, because NightShift couldn't be reached. Check your connection, then send it again.";
-  form.prepend(problem);
+  recover(form, undefined, await sending);
+}
+
+async function sendReply(form, button) {
+  const sending = post(form, button);
+  form.hidden = true;
+  form.closest(".chat-scroll").focus({ preventScroll: true });
+  const saved =
+    button.name === "text" ? await showMessage(sending, button.value) : (await sending)?.type === "opaqueredirect";
+  if (saved) {
+    htmx.trigger("#chat-poll", "sent");
+    return;
+  }
+  form.hidden = false;
+  recover(form, button, await sending);
 }
 
 function offerMentions(field) {
@@ -322,9 +356,12 @@ document.addEventListener("keydown", (event) => {
 });
 
 document.addEventListener("submit", (event) => {
-  if (!event.target.matches(".composer") || !document.getElementById("chat-poll")) return;
+  const form = event.target;
+  if (!form.matches(".composer, .replies") || "plain" in form.dataset || !document.getElementById("chat-poll")) return;
   event.preventDefault();
-  sendMessage(event.target);
+  document.querySelector(".composer .problem")?.remove();
+  if (form.matches(".composer")) sendTyped(form);
+  else sendReply(form, event.submitter);
 });
 
 document.addEventListener("click", (event) => {

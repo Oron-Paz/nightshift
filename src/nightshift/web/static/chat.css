@@ -376,6 +376,18 @@
   margin-top: 0.625rem;
 }
 
+.replies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.replies button:not(.primary, .is-no) {
+  background: var(--action-soft);
+  color: var(--action);
+  text-align: start;
+}
+
 .request-state:empty {
   display: none;
 }
@@ -388,8 +400,7 @@
   font-weight: 500;
 }
 
-.verdict-approved .icon,
-.verdict-answered .icon {
+.verdict-approved .icon {
   color: var(--done);
 }
 

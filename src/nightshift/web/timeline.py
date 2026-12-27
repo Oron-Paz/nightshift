@@ -97,8 +97,16 @@ class Entry:
         return self.type in VERDICTS
 
     @property
+    def is_reply(self) -> bool:
+        return self.is_update and bool(self.request)
+
+    @property
     def is_question(self) -> bool:
-        return self.type in QUESTIONS
+        return self.type in QUESTIONS or self.is_reply
+
+    @property
+    def asks(self) -> bool:
+        return self.type == EventType.QUESTION_ASKED
 
     @property
     def is_minor(self) -> bool:

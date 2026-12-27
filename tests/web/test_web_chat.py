@@ -52,7 +52,7 @@ def test_chat_reads_like_a_chat(owner, database, clock, make_goal, muse):
     results = [part for part in page.split("<li ") if "bubble from-agent" in part]
     assert "Muse (agent)" in text_of(results[0])
     assert "finished Find lodging Hostel, $52." in text_of(results[0])
-    assert "asked you Which week?" in text_of(results[1])
+    assert "Which week?" in text_of(results[1])
 
 
 def test_owner_posts_to_the_chat(owner, make_goal, muse):
@@ -121,28 +121,57 @@ def test_automatic_approvals_are_not_shown_as_someone_talking(owner, database, c
     assert re.search(r'class="routine"><span><bdi>NightShift</bdi>\s*approved', page)
 
 
-def test_requests_say_whether_they_still_need_the_owner(owner, database, clock, make_goal, muse):
+def test_requests_are_answered_in_the_chat(owner, database, clock, make_goal, muse, make_agent):
     goal = make_goal(muse)
     with database.transaction() as session:
-        question = approvals.ask_owner(session, muse, goal.id, "Which week?", now=clock())
+        question = approvals.ask_owner(session, muse, goal.id, "Which week?", ["First", "Last"], now=clock())
         clock.advance(minutes=1)
-        approvals.propose_decision(session, muse, goal.id, "Take the bus", "Cheap.", now=clock())
-        decision = approvals.list_pending(session, goal.id)[1]
+        for summary in ("Take the bus", "Take the train"):
+            approvals.propose_decision(session, muse, goal.id, summary, "Cheap.", now=clock())
+        bus, train = approvals.list_pending(session, goal.id)[1:]
     chat = f"/goals/{goal.id}/chat"
     page = owner.get(chat).text
-    assert text_of(page.split('role="log"')[1].split("</ol>")[0]).count("Waiting for you") == 2
-    assert f'href="/goals/{goal.id}/tasks#request-{question.id}">Answer</a>' in page
-    assert f'href="/goals/{goal.id}/tasks#request-{decision.id}">Review</a>' in page
-    with database.transaction() as session:
-        approvals.answer_question(session, question.id, "The first", now=clock())
-        approvals.resolve_decision(session, decision.id, approve=False, now=clock())
-    assert "Waiting for you" not in text_of(owner.get(chat).text.split('role="log"')[1])
+    log = page.split('role="log"')[1]
+    assert log.count(">Approve</button>") == 2 and 'value="Last"' in log and "/tasks#request" not in log
+    owner.post(chat, {"text": "Last", "answers": str(question.id)})
+    assert owner.post(f"/approvals/{bus.id}/decision", {"verdict": "reject", "back": "chat"}).url.path == chat
+    again = owner.post(f"/approvals/{bus.id}/decision", {"verdict": "approve", "back": "chat"})
+    assert again.status_code == 409 and "already rejected" in again.text
     live = owner.get(f"{chat}/live?after=4").text
-    states = re.findall(r'<p class="request-state" id="state-([^"]+)" hx-swap-oob="true">(.*?)</p>', live, re.S)
+    states = re.findall(r'id="state-([^"]+)" hx-swap-oob="true">(.*?)</div>', live, re.S)
     assert [(id, text_of(state)) for id, state in states] == [
-        (str(question.id), "Answered"),
-        (str(decision.decision_id), "Rejected"),
+        (str(question.id), ""),
+        (str(bus.decision_id), "Rejected"),
     ]
+    with database.transaction() as session:
+        assert [approval.id for approval in approvals.list_pending(session)] == [train.id]
+
+
+def test_a_typed_message_answers_the_newest_question_it_is_for(owner, database, clock, make_agent, make_goal, connect):
+    (muse, token), (grok, _) = make_agent("Muse"), make_agent("Grok")
+    goal, other = make_goal(muse, grok), make_goal(muse)
+    with database.transaction() as session:
+        first = approvals.ask_owner(session, muse, goal.id, "Which week?", now=clock())
+        clock.advance(minutes=1)
+        second = approvals.ask_owner(session, grok, goal.id, "Bus or train?", now=clock())
+        clock.advance(minutes=1)
+        elsewhere = approvals.ask_owner(session, muse, other.id, "Pets?", now=clock())
+        approvals.propose_decision(session, muse, goal.id, "Take the bus", "Cheap.", now=clock())
+
+    def questions():
+        with database.transaction() as session:
+            return [approval.id for approval in approvals.list_pending(session) if approval.decision_id is None]
+
+    chat = f"/goals/{goal.id}/chat"
+    assert owner.post(chat, {"text": "Yes", "answers": str(elsewhere.id)}).status_code == 404
+    assert questions() == [first.id, second.id, elsewhere.id]
+    owner.post(chat, {"text": "@Muse the last one"})
+    assert questions() == [second.id, elsewhere.id]
+    brief = connect(token).ok("get_brief", goal_id=str(goal.id))
+    assert re.search(r"answered .?Which week\?.? to you: .*the last one", brief), brief
+    owner.post(chat, {"text": "Train"})
+    owner.post(chat, {"text": "Thanks"})
+    assert questions() == [elsewhere.id]
 
 
 def test_minor_events_fold_and_nearby_messages_group(owner, database, clock, make_goal, muse, post):

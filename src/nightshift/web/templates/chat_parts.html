@@ -5,23 +5,33 @@
 {% macro request_state(entry, oob=false) %}
 {% set approval = waiting.get(entry.request) %}
 {% set decision = decisions.get(entry.request) %}
-{% set verdict = "answered" if entry.is_question else decision.status %}
-<p class="request-state" id="state-{{ entry.request }}" {% if oob %}hx-swap-oob="true"{% endif %}>
-  {% if approval %}
-  <span class="waiting">Waiting for you</span>
-  <a class="button primary" href="/goals/{{ entry.goal_id }}/tasks#request-{{ approval.id }}">{{ "Answer" if entry.is_question else "Review" }}</a>
-  {% elif verdict %}
-  <span class="verdict-{{ verdict }}">{{ parts.icon("cancelled" if verdict == "rejected" else "done") }}{% if decision and decision.pick %}<span>Picked <bdi>{{ decision.pick.name }}</bdi></span>{% else %}{{ verdict | capitalize }}{% endif %}</span>
-  {% endif %}
-</p>
+<div class="request-state" id="state-{{ entry.request }}" {% if oob %}hx-swap-oob="true"{% endif %}>
+  {%- if approval and entry.is_question and approval.options %}
+  <form class="replies" method="post" action="/goals/{{ entry.goal_id }}/chat" aria-label="Suggested answers">
+    {{ parts.csrf() }}<input type="hidden" name="answers" value="{{ approval.id }}">
+    {% for option in approval.options %}<button name="text" value="{{ option }}" dir="auto">{{ option }}</button>{% endfor %}
+  </form>
+  {%- elif approval and decision %}
+  <form class="replies" method="post" action="/approvals/{{ approval.id }}/{{ "pick" if decision.choices else "decision" }}" aria-label="Your decision">
+    {{ parts.csrf() }}<input type="hidden" name="back" value="chat">
+    {% for choice in decision.choices or [] %}<button name="pick" value="{{ loop.index0 }}" dir="auto">{{ choice.name }}</button>
+    {% else %}<button class="primary" name="verdict" value="approve">Approve</button>{% endfor %}
+    <button class="is-no" name="verdict" value="reject" formaction="/approvals/{{ approval.id }}/decision">{{ "None of these" if decision.choices else "Reject" }}</button>
+  </form>
+  {%- elif decision and decision.status != "proposed" %}
+  <span class="verdict-{{ decision.status }}">{{ parts.icon("cancelled" if decision.status == "rejected" else "done") }}{% if decision.pick %}<span>Picked <bdi>{{ decision.pick.name }}</bdi></span>{% else %}{{ decision.status | capitalize }}{% endif %}</span>
+  {%- endif -%}
+</div>
 {% endmacro %}
 
 {% macro message(entry) %}
 <li id="event-{{ entry.id }}" data-at="{{ entry.at.isoformat() }}" class="bubble {{ "from-agent by-" ~ (brands[entry.actor] or "other") if entry.by_agent else "from-owner" }}{{ " continues" if entry.continues }}">
   {% if entry.by_agent %}{{ parts.avatar(entry.actor) }}{% endif %}
   <p class="byline"><span><bdi class="actor">{{ entry.actor }}</bdi>{% if entry.by_agent %} (agent){% endif %}{% if entry.disagrees %} disagrees{% endif %}{% for name in entry.to %}{{ " to " if loop.first else " and " if loop.last else ", " }}<bdi>{{ name }}</bdi>{% endfor %}</span> {{ parts.time_only(entry.at) }}</p>
-  <div class="words{{ " is-request" if entry.is_request }}">
-    {% if entry.is_request %}
+  <div class="words{{ " is-request" if entry.is_request and not entry.asks }}">
+    {% if entry.asks %}
+    <blockquote dir="auto">{{ parts.linked(entry.subject) }}</blockquote>
+    {% elif entry.is_request %}
     <p class="lead">{{ entry.before }}</p>
     <blockquote dir="auto"><strong>{{ parts.linked(entry.subject) }}</strong></blockquote>
     {% elif not entry.is_plain %}
@@ -30,7 +40,7 @@
     {% if entry.body %}{% set carded = cards_for(entry.linking_text) | map(attribute="link.url") | list %}{% if entry.by_agent %}{{ parts.folding("why-" ~ entry.id, entry.body, carded, 3 if entry.is_request else 12) }}{% else %}{{ parts.words(entry.body, carded) }}{% endif %}{% endif %}
     {{ cards(entry) }}
     {% if entry.choices %}
-    <ul class="offered">{% for choice in entry.choices %}<li dir="auto"><b>{{ choice.name }}</b> <span class="meta">{{ choice.fact }}</span></li>{% endfor %}</ul>
+    <ul class="offered">{% for choice in entry.choices %}<li dir="auto"><b>{{ choice.name }}</b> <span class="meta">{{ choice.fact }}</span><br>{{ choice.why }}{% if choice.link %} <a class="outside" dir="ltr" href="{{ choice.link }}" target="_blank" rel="noopener noreferrer nofollow">{{ choice.link | host }}</a>{% endif %}</li>{% endfor %}</ul>
     {% endif %}
     {% if entry.is_request %}{{ request_state(entry) }}{% endif %}
   </div>
