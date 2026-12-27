@@ -16,7 +16,9 @@
 </svg>
 {% endmacro %}
 
-{% macro avatar(name) %}{% set brand = brands[name] %}<span class="avatar by-{{ brand or "other" }}" aria-hidden="true">{% if brand %}<svg><use href="/static/agents.svg#{{ brand }}"/></svg>{% else %}{{ name[:2] | capitalize }}{% endif %}</span>{% endmacro %}
+{% macro avatar(name) %}{{ mark(brands[name], name) }}{% endmacro %}
+
+{% macro mark(brand, name) %}<span class="avatar by-{{ brand or "other" }}" aria-hidden="true">{% if brand %}<svg><use href="/static/agents.svg#{{ brand }}"/></svg>{% else %}{{ name[:2] | capitalize }}{% endif %}</span>{% endmacro %}
 
 {% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endmacro %}
 
@@ -83,9 +85,9 @@
 </ul>
 {% endmacro %}
 
-{% macro way(kind) %}
+{% macro way(kind, primary=false) %}
 {% if kind.path %}<span class="way">{% for place in kind.path %}{% if not loop.first %} <span aria-hidden="true">→</span><span class="visually-hidden">, then</span> {% endif %}<b>{{ place }}</b>{% endfor %}</span>{% endif %}
-{% if kind.link %}<a class="button" href="{{ kind.link }}" target="_blank" rel="noopener noreferrer">Open that page</a>{% endif %}
+{% if kind.link %}<a class="button {{ "primary" if primary }}" href="{{ kind.link }}" target="_blank" rel="noopener noreferrer">{{ kind.link_label or "Open that page" }}</a>{% endif %}
 {% endmacro %}
 
 {% macro copyable(id, label, text) %}

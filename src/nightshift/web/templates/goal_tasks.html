@@ -49,7 +49,7 @@
         {% endfor %}
       </ul>
       {% else %}
-      <p class="empty blank">Nobody is working on this yet. {% if candidates %}Add an agent to get started.{% else %}<a href="/agents">Create an agent</a>, then add it here.{% endif %}</p>
+      <p class="empty blank">Nobody is working on this yet. {% if candidates %}Add an agent to get started.{% else %}<a href="/agents">Connect an agent</a>, then add it here.{% endif %}</p>
       {% endif %}
       {% if candidates %}
       <form class="inline" method="post" action="/goals/{{ goal.id }}/members">

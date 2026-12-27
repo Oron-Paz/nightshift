@@ -9,7 +9,8 @@ WINDOW = timedelta(minutes=15)
 
 
 class LoginLimiter:
-    def __init__(self) -> None:
+    def __init__(self, max_attempts: int = MAX_ATTEMPTS) -> None:
+        self._max_attempts = max_attempts
         self._lock = Lock()
         self._attempts: defaultdict[str, list[datetime]] = defaultdict(list)
 
@@ -18,7 +19,7 @@ class LoginLimiter:
         with self._lock:
             self._forget_old(now)
             attempts = self._attempts[_network(client)]
-            if len(attempts) >= MAX_ATTEMPTS:
+            if len(attempts) >= self._max_attempts:
                 return max(1, ceil((attempts[0] + WINDOW - now) / timedelta(minutes=1)))
             attempts.append(now)
             return 0

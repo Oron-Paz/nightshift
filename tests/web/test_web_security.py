@@ -12,7 +12,8 @@ from nightshift.services import agents, approvals, goals, notes, tasks, updates
 from nightshift.web.routes import create_router
 from nightshift.web.security import SecurityHeaders, allow_form_redirect
 
-PUBLIC = {("GET", "/login"), ("POST", "/login"), ("POST", "/logout")}
+JOIN = {("GET", "/join"), ("POST", "/join")}
+PUBLIC = JOIN | {("GET", "/login"), ("POST", "/login"), ("POST", "/logout")}
 FIELDS = {"status": "paused", "verdict": "approve", "agent_id": str(uuid4()), "version": 1, "restore": 1}
 XSS = "<script>alert(1)</script>\"><img src=x onerror=alert(1)> https://evil.example '"
 
@@ -48,7 +49,7 @@ def test_every_private_route_needs_the_owner(browser, routes):
 
 def test_every_post_needs_a_csrf_token(owner, routes):
     for token in ({}, {"csrf_token": "wrong"}):
-        for method, path in routes:
+        for method, path in routes - JOIN:
             if method == "POST":
                 response = owner.client.post(path, data={**FIELDS, **token}, follow_redirects=False)
                 assert response.status_code == 403, path
@@ -80,7 +81,7 @@ def test_agent_text_is_escaped_everywhere(owner, database, clock):
         f"/goals/{goal.id}{page}" for page in ("", "/live", "/tasks", "/edit", "/chat", "/chat/live", "/context")
     ]
     note_pages = [f"/context/{note.id}{page}" for page in ("", "/edit", "/history", "/history?version=1")]
-    for path in ("/", "/live", "/agents", "/context", *goal_pages, *note_pages):
+    for path in ("/", "/live", "/agents", f"/agents/{agent.id}", "/context", *goal_pages, *note_pages):
         page = owner.get(path).text
         assert "script&gt;alert(1)&lt;/script&gt;" in page, path
         assert "<script>alert" not in page, path

@@ -20,6 +20,8 @@ PUBLIC = {
     ("POST", "/oauth/register"),
     ("POST", "/oauth/token"),
     ("POST", "/oauth/revoke"),
+    ("GET", "/join"),
+    ("POST", "/join"),
 }
 MEGABYTE = 1024 * 1024
 XSS = [
@@ -100,7 +102,13 @@ class Markup(HTMLParser):
 
 @pytest.mark.parametrize("payload", XSS)
 def test_nothing_an_agent_writes_becomes_markup(owner, mallory, goal, database, clock, payload):
-    pages = ["/", "/live", "/agents", *(f"/goals/{goal.id}{tab}" for tab in ("", "/live", "/tasks", "/chat"))]
+    pages = [
+        "/",
+        "/live",
+        "/agents",
+        f"/agents/{mallory.id}",
+        *(f"/goals/{goal.id}{tab}" for tab in ("", "/live", "/tasks", "/chat")),
+    ]
 
     tasks = [mallory.add_task(goal.id, payload, payload) for _ in range(4)]
     for task in tasks[1:]:
@@ -140,7 +148,7 @@ def test_a_forged_host_never_reaches_a_page_or_redirect(web, name):
         assert "evil.example" not in response.text + str(response.headers), path
 
 
-@pytest.mark.parametrize("path", ["/login", "/logout", "/oauth/register", "/oauth/token", "/oauth/revoke"])
+@pytest.mark.parametrize("path", ["/login", "/logout", "/join", "/oauth/register", "/oauth/token", "/oauth/revoke"])
 def test_a_stranger_cannot_make_the_server_read_a_huge_body(web, path):
     def endless():
         yield b"password="

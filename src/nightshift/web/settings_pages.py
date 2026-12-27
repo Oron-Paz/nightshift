@@ -71,7 +71,6 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
                 session,
                 "docs.html",
                 now=context.now(),
-                kinds=connecting.KINDS,
                 mcp_url=context.settings.mcp_url,
                 saved=preferences.get(session),
             )

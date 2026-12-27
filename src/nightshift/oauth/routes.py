@@ -3,7 +3,7 @@ import binascii
 import hmac
 import re
 import secrets
-from typing import Any
+from typing import Annotated, Any
 from urllib.parse import parse_qsl, unquote, urlencode, urlsplit
 from uuid import UUID
 
@@ -14,6 +14,7 @@ from starlette.concurrency import run_in_threadpool
 
 from nightshift.context import AppContext
 from nightshift.errors import Invalid, NightshiftError
+from nightshift.models import Agent, GoalStatus
 from nightshift.oauth import store
 from nightshift.oauth.clients import (
     LOOPBACK_HOSTS,
@@ -24,8 +25,10 @@ from nightshift.oauth.clients import (
     redirect_uri_matches,
 )
 from nightshift.oauth.documents import fetch_client, is_document_url
-from nightshift.services import agents
+from nightshift.services import agents, goals
+from nightshift.web.agent_pages import CONNECTING_KEY
 from nightshift.web.auth import CsrfProtected, OwnerOnly
+from nightshift.web.connecting import OTHER, Kind, kind_at
 from nightshift.web.forms import PageRoute
 from nightshift.web.security import allow_form_redirect
 from nightshift.web.templating import render
@@ -33,6 +36,7 @@ from nightshift.web.templating import render
 MAX_BODY_BYTES = 32 * 1024
 CODE_CHALLENGE = re.compile(r"[A-Za-z0-9_-]{43}")
 CODE_VERIFIER = re.compile(r"[A-Za-z0-9._~-]{43,128}")
+NEW = "new"
 GRANT_TYPES = ["authorization_code", "refresh_token"]
 NO_STORE = {"Cache-Control": "no-store", "Pragma": "no-cache"}
 
@@ -142,6 +146,9 @@ def create_router(context: AppContext) -> APIRouter:
                 return redirect(redirect_uri, params.get("state"), error=error.code)
             token = store.start_request(session, client_id, data, now=now)
             active = [agent for agent in agents.list_all(session) if agent.revoked_at is None]
+            kind = kind_at(redirect_host(redirect_uri))
+            suggested = agents.free_name(session, kind.nickname)
+            open_goals = [goal for goal in goals.list_all(session) if goal.status == GoalStatus.ACTIVE]
         allow_form_redirect(request, redirect_uri)
         host = redirect_host(redirect_uri)
         return _page(
@@ -151,6 +158,10 @@ def create_router(context: AppContext) -> APIRouter:
             redirect_host=host,
             is_loopback=host in LOOPBACK_HOSTS,
             agents=active,
+            goals=open_goals,
+            kind=kind,
+            suggested=suggested,
+            chosen=_expected_agent(active, kind, request.session.get(CONNECTING_KEY)),
             request_token=token,
         )
 
@@ -177,6 +188,8 @@ def create_router(context: AppContext) -> APIRouter:
         request_token: str = Form(),
         action: str = Form(),
         agent_id: str = Form(""),
+        new_name: str = Form(""),
+        goal_ids: Annotated[list[UUID] | None, Form()] = None,
     ) -> Response:
         now = context.now()
         try:
@@ -184,10 +197,19 @@ def create_router(context: AppContext) -> APIRouter:
                 if action != "approve":
                     data = store.deny_request(session, request_token, now=now)
                     return redirect(data["redirect_uri"], data["state"], error="access_denied")
-                data, code = store.approve_request(session, request_token, _agent_id(agent_id), now=now)
+                chosen = new_agent(session, request_token, new_name) if agent_id == NEW else _agent_id(agent_id)
+                for goal_id in sorted(goal_ids or []):
+                    goals.add_agent(session, goal_id, chosen, now=now)
+                data, code = store.approve_request(session, request_token, chosen, now=now)
         except NightshiftError as error:
             return _page(request, status_code=400, error=str(error))
         return redirect(data["redirect_uri"], data["state"], code=code)
+
+    def new_agent(session: Session, request_token: str, name: str) -> UUID:
+        now = context.now()
+        kind = kind_at(redirect_host(store.requested_redirect(session, request_token, now=now)))
+        agent, _ = agents.create(session, name if name.strip() else kind.nickname, kind.name, now=now)
+        return agent.id
 
     def redirect(redirect_uri: str, state: str | None, **result: str) -> RedirectResponse:
         values = result | {"iss": issuer} | ({} if state is None else {"state": state})
@@ -304,6 +326,16 @@ def _required(form: dict[str, str], name: str) -> str:
     if not form.get(name):
         raise OAuthError("invalid_request", f"{name} is required.")
     return form[name]
+
+
+def _expected_agent(active: list[Agent], kind: Kind, connecting: str | None) -> str:
+    """The unconnected agent whose page the owner opened last, or the only one of this kind. Otherwise a new one."""
+    fitting = [agent for agent in active if kind is OTHER or agent.kind == kind.name]
+    if any(str(agent.id) == connecting and agent.last_seen_at is None for agent in fitting):
+        return str(connecting)
+    if kind is OTHER:
+        return "" if active else NEW
+    return str(fitting[0].id) if len(fitting) == 1 else NEW
 
 
 def _agent_id(value: str) -> UUID:

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from nightshift.context import AppContext
 from nightshift.errors import NightshiftError
 from nightshift.models import DecisionPolicy, DecisionStatus, Goal, GoalStatus, Task, TaskStatus
-from nightshift.services import agents, approvals, goals, notes, preferences, tasks
+from nightshift.services import agents, approvals, connections, goals, notes, preferences, tasks
 from nightshift.web import deadline
 from nightshift.web.forms import FormText, Rejected, redirect, rejected
 from nightshift.web.templating import render_page
@@ -106,10 +106,12 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
         )
 
     @router.get("/goals/new")
-    def new_goal(request: Request) -> Response:
+    def new_goal(request: Request, agent: UUID | None = None) -> Response:
         with context.database.transaction() as session:
+            active = [each.id for each in agents.list_all(session) if not each.revoked_at]
+            chosen = [agent] if agent else active if len(active) == 1 else []
             return form_page(
-                request, session, {"decision_policy": preferences.get(session).decision_policy, "agent_ids": []}
+                request, session, {"decision_policy": preferences.get(session).decision_policy, "agent_ids": chosen}
             )
 
     @router.post("/goals")
@@ -132,11 +134,16 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
         }
         try:
             with context.database.transaction() as session:
-                goal = goals.create(session, **typed, deadline=deadline.parse(due, due_offset), now=context.now())
+                now = context.now()
+                goal = goals.create(session, **typed, deadline=deadline.parse(due, due_offset), now=now)
+                members = connections.by_agent(session, goals.members(session, goal.id), now=now)
+                unstarted = [agent_id for agent_id, connection in members.items() if not connection.has_started]
         except NightshiftError as error:
             problem = rejected("goal", error, **typed, due=due, due_offset=due_offset)
             with context.database.transaction() as session:
                 return form_page(request, session, {}, rejected=problem)
+        if len(unstarted) == len(members) == 1:
+            return redirect(request, f"/agents/{unstarted[0]}", "Goal created. One step left.")
         return redirect(request, f"/goals/{goal.id}", "Goal created. Your agents will see it next time they check in.")
 
     @router.get("/goals/{goal_id:uuid}/live")

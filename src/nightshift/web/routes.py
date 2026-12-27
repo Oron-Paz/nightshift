@@ -8,6 +8,7 @@ from nightshift.web import (
     context_pages,
     goal_pages,
     home_pages,
+    join_pages,
     login_pages,
     settings_pages,
 )
@@ -31,6 +32,7 @@ def create_router(context: AppContext) -> APIRouter:
     settings_pages.add_routes(private, context)
 
     router = APIRouter(max_body_size=MAX_BODY_BYTES)
+    router.include_router(join_pages.create_router(context))
     router.include_router(public)
     router.include_router(private)
     return router
