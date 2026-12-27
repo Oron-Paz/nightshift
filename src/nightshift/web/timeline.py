@@ -1,10 +1,11 @@
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
+from nightshift import links
 from nightshift.models import ActorType, Event, EventType
 
 CONTINUES_WITHIN = timedelta(minutes=10)
@@ -32,12 +33,16 @@ MESSAGES = {
 REQUESTS = {EventType.DECISION_PROPOSED, EventType.QUESTION_ASKED}
 VERDICTS = {EventType.DECISION_APPROVED, EventType.DECISION_REJECTED, EventType.QUESTION_ANSWERED}
 QUESTIONS = {EventType.QUESTION_ASKED, EventType.QUESTION_ANSWERED}
+HEADING = re.compile(r"\s*(?:#{1,6}\s+(.+?)\s*#*|\*\*([^*]+)\*\*:?)\s*")
+BOLD = re.compile(r"\*\*(\S(?:[^*\n]*\S)?)\*\*")
+NAMED_LINK = re.compile(r"\[([^\]\n]+)\]\((https?://[^\s()]+)\)")
+LONGEST_HEADING = 80
 LIST_ITEM = re.compile(r"\s*(?:(\d{1,3})[.)]|[-*•])\s+(\S.*)")
 
 
 @dataclass
 class Block:
-    """A paragraph, or a list whose items keep the numbers their author gave them."""
+    """A heading, a paragraph, or a list whose items keep the numbers their author gave them."""
 
     kind: str
     text: str = ""
@@ -60,6 +65,8 @@ class Entry:
     body: str = ""
     request: str = ""
     choices: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
+    to: list[str] = field(default_factory=list[str])
+    disagrees: bool = False
     continues: bool = False
 
     @property
@@ -156,9 +163,15 @@ def _fold(run: list[Entry]) -> list[Entry | Run]:
     return [Run(run[:-1]), run[-1]]
 
 
-def blocks(text: str) -> list[Block]:
+def blocks(text: str, carded: Collection[str] = ()) -> list[Block]:
+    """The parts of a message. A line that is only an address with a card below is left out."""
     found: list[Block] = []
-    for line in text.splitlines():
+    for line in NAMED_LINK.sub(r"\1 \2", text).splitlines():
+        if (link := links.parse(line.strip())) and link.url in carded:
+            continue
+        if heading := _heading(line):
+            found += [Block("heading", heading), Block("text")]
+            continue
         item = LIST_ITEM.fullmatch(line)
         last = found[-1] if found else None
         if item:
@@ -179,6 +192,18 @@ def blocks(text: str) -> list[Block]:
     return [block for block in found if block.items or block.text.strip()]
 
 
+def _heading(line: str) -> str:
+    if marked := HEADING.fullmatch(line):
+        return marked[1] or marked[2]
+    shouted = line.isupper() and len(line.split()) > 1 and sum(map(str.isalpha, line)) > len(line) / 2
+    return line.strip() if shouted and len(line) <= LONGEST_HEADING else ""
+
+
+def emphasis(text: str) -> list[tuple[str, bool]]:
+    """Text split into pieces that say whether they're bold."""
+    return [(piece, number % 2 == 1) for number, piece in enumerate(BOLD.split(text)) if piece]
+
+
 def _entry(event: Event, names: Mapping[UUID, str]) -> Entry:
     if event.actor_type == ActorType.SYSTEM:
         actor = SYSTEM
@@ -197,6 +222,8 @@ def _entry(event: Event, names: Mapping[UUID, str]) -> Entry:
         by_agent=by_agent,
         request=event.payload.get("decision_id") or event.payload.get("approval_id") or "",
         choices=event.payload.get("choices") or [],
+        to=[names.get(UUID(agent_id), "a removed agent") for agent_id in event.payload.get("addressed_to", [])],
+        disagrees="disagrees" in event.payload,
         continues=False,
         **sentence,
     )

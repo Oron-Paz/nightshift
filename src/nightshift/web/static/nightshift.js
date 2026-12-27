@@ -77,6 +77,60 @@ function keepDraft(field) {
   field.addEventListener("input", () => sessionStorage.setItem(key, field.value));
 }
 
+function offerMentions(field) {
+  const list = document.getElementById(field.dataset.mentions);
+  const options = [...list.children];
+  let start = -1;
+  const shown = () => options.filter((option) => !option.hidden);
+  const chosen = () => options.find((option) => option.ariaSelected === "true");
+  const choose = (option) => {
+    options.forEach((other) => (other.ariaSelected = String(other === option)));
+    option.scrollIntoView({ block: "nearest" });
+    field.setAttribute("aria-activedescendant", option.id);
+  };
+  const close = () => {
+    list.hidden = true;
+    field.removeAttribute("aria-activedescendant");
+  };
+  const update = () => {
+    const typed = field.value.slice(0, field.selectionStart).match(/(?:^|[^\w@])@([^@\n]*)$/);
+    const wanted = typed?.[1].toLowerCase();
+    options.forEach((option) => (option.hidden = !option.dataset.name.toLowerCase().startsWith(wanted)));
+    if (!typed || !shown().length) return close();
+    start = field.selectionStart - wanted.length;
+    list.hidden = false;
+    choose(shown()[0]);
+  };
+  const insert = (option) => {
+    field.setRangeText(`${option.dataset.name} `, start, field.selectionStart, "end");
+    field.dispatchEvent(new Event("input"));
+    close();
+    field.focus();
+  };
+  field.setAttribute("aria-controls", list.id);
+  field.setAttribute("aria-autocomplete", "list");
+  field.addEventListener("input", update);
+  field.addEventListener("click", update);
+  field.addEventListener("blur", close);
+  field.addEventListener("keydown", (event) => {
+    if (list.hidden || event.isComposing) return;
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (step) {
+      const among = shown();
+      choose(among[(among.indexOf(chosen()) + step + among.length) % among.length]);
+    } else if (event.key === "Enter" || event.key === "Tab") insert(chosen());
+    else if (event.key === "Escape") close();
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  list.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    const option = event.target.closest("[role=option]");
+    if (option) insert(option);
+  });
+}
+
 function showCopyButtons(root) {
   for (const button of root.querySelectorAll("[data-copy]")) button.hidden = false;
 }
@@ -206,5 +260,6 @@ document.addEventListener("click", (event) => {
 showLocalTimes(document);
 document.querySelectorAll("#messages").forEach(separateDays);
 document.querySelectorAll("[data-draft]").forEach(keepDraft);
+document.querySelectorAll("[data-mentions]").forEach(offerMentions);
 showCopyButtons(document);
 useLocalDeadline();

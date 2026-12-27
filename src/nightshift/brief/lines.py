@@ -86,7 +86,9 @@ class Lines:
             case EventType.UPDATE_POSTED:
                 about = f" about {self._event_title(event)}" if "task_id" in payload else ""
                 show = quote if event.actor_id else quote_owner
-                return f"{who} posted{about}: {show(payload['text'], self._limit(FINDING_CHARS))}"
+                how = "posted to disagree" if payload.get("disagrees") else "posted"
+                said = show(payload["text"], self._limit(FINDING_CHARS))
+                return f"{who} {how}{self._to(payload)}{about}: {said}"
             case EventType.TASK_DONE:
                 return f"{who} finished {self._event_title(event)}"
             case EventType.TASK_RELEASED if "holder" in payload:
@@ -117,6 +119,13 @@ class Lines:
                 return f"{who} changed the goal from {payload['from']} to {payload['to']}"
             case _:
                 return f"{who}: {event.type.replace('_', ' ')}"
+
+    def _to(self, payload: dict[str, Any]) -> str:
+        addressed = [UUID(agent_id) for agent_id in payload.get("addressed_to", [])]
+        if not addressed:
+            return ""
+        names = ["you" if agent_id == self.state.agent.id else self._name(agent_id) for agent_id in addressed]
+        return f" to {', '.join(names)}"
 
     def note(self, note: Note) -> str:
         show = quote_owner if note.kind == NoteKind.GUIDE and not note.updated_by else quote

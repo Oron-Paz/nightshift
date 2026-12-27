@@ -32,6 +32,7 @@
       <a href="/" {% if path == "/" %}aria-current="page"{% endif %}>{{ parts.icon("home") }}<span>Home</span>{% include "live/waiting_count.html" %}</a>
       <a href="/context" {% if path.startswith("/context") %}aria-current="true"{% endif %}>{{ parts.icon("context") }}<span>Context</span></a>
       <a href="/agents" {% if path.startswith("/agents") %}aria-current="page"{% endif %}>{{ parts.icon("agents") }}<span>Agents</span></a>
+      <a href="/search" {% if path == "/search" %}aria-current="page"{% endif %}>{{ parts.icon("search") }}<span>Search</span></a>
     </nav>
     <nav class="side-goals" aria-labelledby="side-goals-title">
       <div><h2 id="side-goals-title">Goals</h2><a href="/goals/new" aria-label="New goal" title="New goal">{{ parts.icon("add") }}</a></div>

@@ -1,13 +1,14 @@
 import re
 from urllib.parse import urlsplit
 
+from nightshift import secret_text
 from nightshift.errors import Invalid
 
 HOST = re.compile(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::[0-9]+)?")
 
 
 def text(value: str, field: str, limit: int, *, required: bool = True) -> str:
-    cleaned = value.replace("\x00", "").encode(errors="replace").decode().strip()
+    cleaned = secret_text.hide(value.replace("\x00", "").encode(errors="replace").decode()).strip()
     if required and not cleaned:
         raise Invalid(f"{field} can't be empty.")
     if len(cleaned) > limit:

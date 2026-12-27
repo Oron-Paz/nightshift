@@ -22,6 +22,10 @@ from nightshift.services.approvals import Choice
 READS = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
 WRITES = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False)
 REPLACES = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
+TOO_LONG_TO_READ = (
+    "Posted, but it's long for a chat. Next time write one to three sentences. If the owner should pick an option, "
+    "call propose_decision with choices. Each option gets a card with a picture, its price and one reason."
+)
 SEND_SCREENSHOT = (
     "To add your screenshot, run this with your file's name. It works once, within 2 minutes, for a PNG, JPEG or WebP "
     f"of up to {MAX_BYTES // 1024 // 1024} MB. Leave it out if it shows anything private, and if it fails, carry on."
@@ -180,11 +184,20 @@ def register(mcp: MCPServer, context: AppContext) -> None:
             _described(
                 "What you found. Put the key facts first: other agents see only the first "
                 f"{brief.FINDING_CHARS} characters. Include prices, dates and links. The owner reads this in a chat, "
-                "so keep it short.",
+                "so write one to three plain sentences, with no headings. For several options, use "
+                "propose_decision with choices, which shows them side by side. "
+                "Write @ and a name, such as @Muse, to tell only that agent.",
                 maxLength=limits.UPDATE_TEXT,
             ),
         ],
         task_id: Annotated[str | None, _described("Optional. The task this is about.")] = None,
+        disagrees: Annotated[
+            bool,
+            _described(
+                "Optional. true if you think another agent's result or plan is wrong. Say why in the text. "
+                "If agents already disagreed, you'll be told to ask the owner instead."
+            ),
+        ] = False,
         idempotency_key: IdempotencyKey = None,
     ) -> str:
         """Share a finding or progress with the other agents on a goal. It may wake them.
@@ -197,13 +210,15 @@ def register(mcp: MCPServer, context: AppContext) -> None:
             goal, task = _goal_id(goal_id), _task_id(task_id) if task_id else None
 
             def post() -> str:
-                updates.post(call.session, call.agent, goal, text, task, now=call.now)
-                call.wake_others(goal)
+                addressed = updates.post(call.session, call.agent, goal, text, task, disagrees=disagrees, now=call.now)
+                call.wake_others(goal, to=addressed)
+                if len(text) > limits.LONG_UPDATE:
+                    return TOO_LONG_TO_READ
                 if task:
                     return f"Posted about task {task}. If you hold that task, call finish_task when it's finished."
                 return "Posted. Other agents will see it in their next brief. Call get_brief to see what's left."
 
-            request = {"goal_id": goal, "text": text, "task_id": task}
+            request = {"goal_id": goal, "text": text, "task_id": task} | ({"disagrees": True} if disagrees else {})
             return call.once("post_update", idempotency_key, request, post)
 
     @tool(title="Add task", annotations=WRITES)
@@ -421,7 +436,8 @@ def register(mcp: MCPServer, context: AppContext) -> None:
         """Ask the human owner something only they can answer, such as a preference or a missing fact.
 
         Returns "pending" right away. The owner may take hours, so don't wait or ask again. The answer shows up in
-        a later get_brief. To get a choice approved, use propose_decision instead.
+        a later get_brief. To have the owner compare options, such as places or hotels, use propose_decision with
+        choices instead. Each one gets a card with a picture, its price and your reason.
         """
         with calls.begin() as call:
             goal = _goal_id(goal_id)

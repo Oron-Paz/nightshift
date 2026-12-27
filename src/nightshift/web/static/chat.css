@@ -278,6 +278,18 @@
   font-variant-numeric: tabular-nums;
 }
 
+:is(.words, .folding) blockquote > .heading {
+  font-weight: 600;
+}
+
+:is(.words, .folding) blockquote > * + .heading {
+  margin-top: 1rem;
+}
+
+:is(.words, .folding) blockquote > .heading + * {
+  margin-top: 0.15rem;
+}
+
 .words strong {
   font-weight: 600;
 }
@@ -503,6 +515,7 @@
 }
 
 .composer {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.375rem 1rem;
@@ -529,6 +542,41 @@
   align-self: end;
   justify-self: end;
   margin: 0.5rem;
+}
+
+.mention-list {
+  position: absolute;
+  z-index: 1;
+  bottom: 100%;
+  left: 0;
+  min-width: 14rem;
+  max-height: 16rem;
+  margin: 0;
+  padding: 0.25rem;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--round-large);
+  background: var(--page);
+  box-shadow: var(--lift);
+  list-style: none;
+}
+
+.mention-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  padding: 0 0.6rem;
+  border-radius: var(--round-small);
+  cursor: pointer;
+}
+
+.mention-list li[hidden] {
+  display: none;
+}
+
+.mention-list li[aria-selected="true"] {
+  background: var(--subtle);
 }
 
 .composer .problem {

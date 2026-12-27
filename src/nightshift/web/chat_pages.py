@@ -84,6 +84,7 @@ def chat_page(
         listening=[agent for agent in members if agent.id in awake],
         unstarted=[agent for agent in members if not connected[agent.id].has_started],
         names=names,
+        members=members,
         feed=_feed(partial(events.timeline, session, goal_id), names, before=before, after=after),
         before=before,
         pending=pending,
@@ -153,8 +154,8 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
     def post_message(request: Request, goal_id: UUID, background: BackgroundTasks, text: FormText = "") -> Response:
         try:
             with context.database.transaction() as session:
-                updates.post_as_owner(session, goal_id, text, now=context.now())
-                rings = wakeups.start_for_goal(session, goal_id, now=context.now())
+                addressed = updates.post_as_owner(session, goal_id, text, now=context.now())
+                rings = wakeups.start_for_goal(session, goal_id, to=addressed, now=context.now())
         except NightshiftError as error:
             with context.database.transaction() as session:
                 return chat_page(context, request, session, goal_id, rejected=rejected("message", error, text=text))

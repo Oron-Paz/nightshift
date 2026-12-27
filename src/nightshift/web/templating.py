@@ -42,11 +42,12 @@ def relative_time(value: datetime, now: datetime) -> str:
     return f"in {amount}" if seconds > 0 else f"{amount} ago"
 
 
-def is_long(text: str) -> bool:
-    return sum(len(line) // LINE_CHARS + 1 for line in text.splitlines()) > FOLDED_LINES
+def is_long(text: str, lines: int = FOLDED_LINES) -> bool:
+    return sum(len(line) // LINE_CHARS + 1 for line in text.splitlines()) > lines
 
 
 templates.env.filters["blocks"] = timeline.blocks
+templates.env.filters["emphasis"] = timeline.emphasis
 templates.env.filters["host"] = lambda link: (urlsplit(link).hostname or "").removeprefix("www.")
 templates.env.tests["long"] = is_long
 templates.env.filters["utc"] = format_time

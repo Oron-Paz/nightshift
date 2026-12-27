@@ -1,8 +1,8 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import and_, delete, or_, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy import ColumnElement, Text, and_, cast, delete, or_, select, update
+from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from nightshift import limits
 from nightshift.errors import NotFound
@@ -67,7 +67,7 @@ def cancel(session: Session, agent: Agent, wait_id: UUID, *, now: datetime) -> W
 def working(session: Session, goal: Goal, *, now: datetime) -> list[Agent]:
     """Members that just said what they're doing, or that called a moment ago and haven't gone back to waiting.
 
-    With a task, they may be quiet for longer.
+    With a task or an owner's message to answer, they may be quiet for longer.
     """
     if goal.status != GoalStatus.ACTIVE:
         return []
@@ -75,6 +75,13 @@ def working(session: Session, goal: Goal, *, now: datetime) -> list[Agent]:
     listening = wakeups.listening(session, now=now)
     held = select(Task).where(Task.goal_id == goal.id)
     holders = {task.claimed_by for task in session.scalars(held) if tasks.is_held(task, now=now)}
+    answering = _answering(session, goal.id)
+
+    def quiet_for(agent: Agent) -> timedelta:
+        if agent.id in answering:
+            return limits.ANSWERING_FOR
+        return limits.WORKING_ON_TASK_FOR if agent.id in holders else limits.WORKING_FOR
+
     return [
         agent
         for agent in goals.members(session, goal.id)
@@ -83,10 +90,22 @@ def working(session: Session, goal: Goal, *, now: datetime) -> list[Agent]:
             agent.last_seen_at
             and not agent.revoked_at
             and agent.id not in listening
-            and now - agent.last_seen_at < (limits.WORKING_ON_TASK_FOR if agent.id in holders else limits.WORKING_FOR)
+            and now - agent.last_seen_at < quiet_for(agent)
             and not _gave_up_waiting(session, agent.id, since=agent.last_seen_at)
         )
     ]
+
+
+def _answering(session: Session, goal_id: UUID) -> set[UUID]:
+    """Members that read a message from the owner and haven't changed anything on the goal since."""
+    read = (Event.id > GoalAgent.last_event_seen, Event.id <= GoalAgent.last_event_offered)
+    query = (
+        select(GoalAgent.agent_id)
+        .join(Event, Event.goal_id == GoalAgent.goal_id)
+        .where(GoalAgent.goal_id == goal_id, Event.type == EventType.UPDATE_POSTED, *read)
+        .where(Event.actor_type == ActorType.OWNER, _is_for(GoalAgent.agent_id))
+    )
+    return set(session.scalars(query))
 
 
 def _gave_up_waiting(session: Session, agent_id: UUID, *, since: datetime) -> bool:
@@ -127,7 +146,17 @@ def _news(session: Session, agent: Agent) -> tuple[set[UUID], set[UUID]]:
         select(Event.goal_id, by_owner)
         .join(Goal, Goal.id == Event.goal_id)
         .join(GoalAgent, and_(GoalAgent.goal_id == Goal.id, GoalAgent.agent_id == agent.id))
-        .where(Goal.status == GoalStatus.ACTIVE, Event.id > GoalAgent.last_event_offered, or_(by_owner, by_others))
+        .where(
+            Goal.status == GoalStatus.ACTIVE,
+            Event.id > GoalAgent.last_event_offered,
+            or_(by_owner, by_others),
+            _is_for(GoalAgent.agent_id),
+        )
         .distinct()
     ).all()
     return {goal for goal, owner in found if owner}, {goal for goal, owner in found if not owner}
+
+
+def _is_for(agent_id: InstrumentedAttribute[UUID]) -> ColumnElement[bool]:
+    addressed = Event.payload["addressed_to"]
+    return or_(~Event.payload.has_key("addressed_to"), addressed.has_key(cast(agent_id, Text)))

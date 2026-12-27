@@ -425,6 +425,10 @@ fieldset > .blank {
   mask-image: linear-gradient(#000 60%, transparent);
 }
 
+.folding.is-roomy:has(> details:not([open])) blockquote {
+  max-height: 16em;
+}
+
 .folding .more {
   margin-block: 0;
 }

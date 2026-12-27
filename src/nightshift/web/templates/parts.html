@@ -1,6 +1,7 @@
 {% macro icon(name) %}
 <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
   {%- if name == "home" %}<path d="M3 9 10 3l7 6v7.5h-4.5V12h-5v4.5H3z"/>
+  {%- elif name == "search" %}<circle cx="9" cy="9" r="5.5"/><path d="m13 13 4 4"/>
   {%- elif name == "add" %}<path d="M10 4.5v11M4.5 10h11"/>
   {%- elif name == "settings" %}<path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/>
   {%- elif name == "context" %}<path d="M5 2.5h7l3.5 3.5v11.5H5zM8 9h4.5M8 12.5h4.5"/>
@@ -127,23 +128,27 @@
 </div>
 {% endmacro %}
 
-{% macro words(text) %}
+{% macro rich(text) %}{% for piece in text | pieces %}{% if piece.url %}{{ linked(piece.text) }}{% else %}{% for part, bold in piece | emphasis %}{% if bold %}<strong>{{ part }}</strong>{% else %}{{ part }}{% endif %}{% endfor %}{% endif %}{% endfor %}{% endmacro %}
+
+{% macro words(text, carded=()) %}
 <blockquote dir="auto">
-  {% for block in text | blocks %}
-  {% if block.kind == "ordered" %}
-  <ol>{% for number, item in block["items"] %}<li value="{{ number }}" dir="auto">{{ linked(item) }}</li>{% endfor %}</ol>
+  {% for block in text | blocks(carded) %}
+  {% if block.kind == "heading" %}
+  <p class="heading" dir="auto">{{ rich(block.text) }}</p>
+  {% elif block.kind == "ordered" %}
+  <ol>{% for number, item in block["items"] %}<li value="{{ number }}" dir="auto">{{ rich(item) }}</li>{% endfor %}</ol>
   {% elif block.kind == "bulleted" %}
-  <ul>{% for _, item in block["items"] %}<li dir="auto">{{ linked(item) }}</li>{% endfor %}</ul>
+  <ul>{% for _, item in block["items"] %}<li dir="auto">{{ rich(item) }}</li>{% endfor %}</ul>
   {% else %}
-  <p dir="auto">{{ linked(block.text) }}</p>
+  <p dir="auto">{{ rich(block.text) }}</p>
   {% endif %}
   {% endfor %}
 </blockquote>
 {% endmacro %}
 
-{% macro folding(id, text) %}
-<div class="folding">
-  {{ words(text) }}
-  {% if text is long %}<details class="more" id="{{ id }}"><summary><span class="when-closed">Read more</span><span class="when-open">Show less</span></summary></details>{% endif %}
+{% macro folding(id, text, carded=(), lines=3) %}
+<div class="folding{% if lines > 3 %} is-roomy{% endif %}">
+  {{ words(text, carded) }}
+  {% if text is long(lines) %}<details class="more" id="{{ id }}"><summary><span class="when-closed">Read more</span><span class="when-open">Show less</span></summary></details>{% endif %}
 </div>
 {% endmacro %}

@@ -726,6 +726,56 @@ input[type="number"] {
   }
 }
 
+.search {
+  display: flex;
+  gap: 0.5rem;
+  max-width: 40rem;
+  margin-bottom: 1.25rem;
+}
+
+.search input {
+  flex: 1;
+  margin: 0;
+}
+
+.found {
+  max-width: 44rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.found li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.75rem;
+  padding-block: 0.9rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.found a {
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.found a:hover {
+  text-decoration: underline;
+}
+
+.found p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+mark {
+  border-radius: 0.2rem;
+  background: var(--action-soft);
+  color: inherit;
+  font-weight: 600;
+}
+
 @media (max-width: 55.99rem) {
   html {
     scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
@@ -789,7 +839,7 @@ input[type="number"] {
     z-index: 2;
     inset: auto 0 0;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     padding-bottom: env(safe-area-inset-bottom);
     border-top: 1px solid var(--line);
     background: var(--page);
