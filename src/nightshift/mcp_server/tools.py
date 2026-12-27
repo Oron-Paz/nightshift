@@ -145,7 +145,8 @@ def register(mcp: MCPServer, context: AppContext) -> None:
             str,
             _described(
                 "What you found. Put the key facts first: other agents see only the first "
-                f"{brief.FINDING_CHARS} characters. Include prices, dates and links.",
+                f"{brief.FINDING_CHARS} characters. Include prices, dates and links. The owner reads this in a chat, "
+                "so keep it short.",
                 maxLength=limits.UPDATE_TEXT,
             ),
         ],
@@ -275,13 +276,17 @@ def register(mcp: MCPServer, context: AppContext) -> None:
         summary: Annotated[
             str,
             _described(
-                "The decision in one sentence, for example: Stay at Pine Cabin for $140.", maxLength=limits.SUMMARY
+                "Your pick in one short sentence with its cost, for example: Stay at Pine Cabin for $140.",
+                maxLength=limits.SUMMARY,
             ),
         ],
         rationale: Annotated[
             str,
             _described(
-                "Why, and what you compared it with. The strongest reason goes first.", maxLength=limits.RATIONALE
+                "What the owner needs for a quick yes or no, in 2 to 4 short plain sentences: the main reason, the key "
+                "facts, and any catch. At most name one runner-up. Leave out the full comparison and how you worked. "
+                "That belongs in a task result.",
+                maxLength=limits.RATIONALE,
             ),
         ],
         idempotency_key: IdempotencyKey = None,
