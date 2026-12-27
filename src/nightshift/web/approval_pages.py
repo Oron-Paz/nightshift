@@ -48,6 +48,23 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
         verdict_notice = "Decision approved." if approve else "Decision rejected."
         return finished(request, approval, back, verdict_notice + waking.announce(rings))
 
+    @router.post("/approvals/{approval_id:uuid}/pick")
+    def pick_choice(
+        request: Request,
+        approval_id: UUID,
+        background: BackgroundTasks,
+        pick: Annotated[int, Form()],
+        back: Back = "home",
+    ) -> Response:
+        try:
+            with context.database.transaction() as session:
+                approval = approvals.resolve_decision(session, approval_id, approve=True, pick=pick, now=context.now())
+                rings = wakeups.start_for_goal(session, approval.goal_id, now=context.now())
+        except NightshiftError as error:
+            return refuse(request, approval_id, back, rejected(str(approval_id), error))
+        waking.ring_later(context, background, rings)
+        return finished(request, approval, back, "Choice sent." + waking.announce(rings))
+
     @router.post("/approvals/{approval_id:uuid}/answer")
     def answer_question(
         request: Request,

@@ -34,6 +34,27 @@ class Browser:
         return response
 
 
+class Agent:
+    """Calls tools over MCP, the way a connected app does."""
+
+    def __init__(self, http, token: str) -> None:
+        self.http, self.token = http, token
+
+    def call(self, tool: str, **arguments) -> tuple[str, bool]:
+        response = self.http.post(
+            "/mcp",
+            headers={"Accept": "application/json, text/event-stream", "Authorization": f"Bearer {self.token}"},
+            json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": arguments}},
+        )
+        result = response.json()["result"]
+        return result["content"][0]["text"], result.get("isError", False)
+
+    def ok(self, tool: str, **arguments) -> str:
+        text, failed = self.call(tool, **arguments)
+        assert not failed, text
+        return text
+
+
 @pytest.fixture
 def new_browser(settings: Settings, database: Database, clock) -> Iterator[Callable[..., Browser]]:
     clients: list[TestClient] = []
@@ -59,3 +80,9 @@ def browser(new_browser) -> Browser:
 def owner(browser: Browser) -> Browser:
     browser.log_in()
     return browser
+
+
+@pytest.fixture
+def connect(owner) -> Iterator[Callable[[str], Agent]]:
+    with owner.client:
+        yield lambda token: Agent(owner.client, token)

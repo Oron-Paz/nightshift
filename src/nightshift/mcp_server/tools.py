@@ -1,11 +1,12 @@
 from collections.abc import Callable
+from dataclasses import asdict
 from inspect import getdoc
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from mcp.server import MCPServer
 from mcp.types import ToolAnnotations
-from pydantic import Field
+from pydantic import Field, WithJsonSchema
 
 from nightshift import brief, limits
 from nightshift.clock import format_time
@@ -14,14 +15,25 @@ from nightshift.errors import Invalid
 from nightshift.mcp_server.calls import Calls
 from nightshift.models import Agent, DecisionStatus, NoteKind, Task
 from nightshift.quoting import UNTRUSTED_NOTICE, quote, quote_owner
-from nightshift.services import approvals, notes, tasks, updates
+from nightshift.screenshots import MAX_BYTES
+from nightshift.services import activity, approvals, notes, tasks, updates
+from nightshift.services.approvals import Choice
 
 READS = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
 WRITES = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False)
+REPLACES = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
+SEND_SCREENSHOT = (
+    "To add your screenshot, run this with your file's name. It works once, within 2 minutes, for a PNG, JPEG or WebP "
+    f"of up to {MAX_BYTES // 1024 // 1024} MB. Leave it out if it shows anything private, and if it fails, carry on."
+)
 
 
 def _described(description: str, **schema: Any) -> Any:
     return Field(description=description, json_schema_extra=schema)
+
+
+def _text_schema(description: str, limit: int) -> dict[str, Any]:
+    return {"type": "string", "description": description, "maxLength": limit}
 
 
 GoalId = Annotated[str, _described("The goal_id shown by get_brief.")]
@@ -34,6 +46,28 @@ IdempotencyKey = Annotated[
         maxLength=limits.IDEMPOTENCY_KEY,
     ),
 ]
+
+CHOICES_SCHEMA = {
+    "anyOf": [
+        {
+            "type": "array",
+            "minItems": limits.FEWEST_CHOICES,
+            "maxItems": limits.MOST_CHOICES,
+            "items": {
+                "type": "object",
+                "required": ["name", "fact", "why"],
+                "properties": {
+                    "name": _text_schema("Short, for example: Pine Cabin.", limits.CHOICE_NAME),
+                    "fact": _text_schema("The price or one key fact, for example: $140 a night.", limits.CHOICE_FACT),
+                    "why": _text_schema("One line on why to pick it.", limits.CHOICE_WHY),
+                    "link": _text_schema("Optional. A page about it, starting with https://.", limits.CHOICE_LINK),
+                    "recommended": {"type": "boolean", "description": "true on the one you would pick."},
+                },
+            },
+        },
+        {"type": "null"},
+    ]
+}
 
 
 def register(mcp: MCPServer, context: AppContext) -> None:
@@ -232,6 +266,47 @@ def register(mcp: MCPServer, context: AppContext) -> None:
             request = {"task_id": task, "lease_minutes": lease_minutes}
             return call.once("claim_task", idempotency_key, request, claim)
 
+    @tool(title="Show progress", annotations=REPLACES)
+    def show_progress(
+        goal_id: GoalId,
+        doing: Annotated[
+            str,
+            _described(
+                "What you're doing right now, in a few words, for example: Checking prices in Monterey.",
+                maxLength=limits.DOING,
+            ),
+        ],
+        page: Annotated[
+            str | None,
+            _described(
+                "Optional. The address of the public web page you're on, so the owner can open it too.",
+                maxLength=limits.PAGE,
+            ),
+        ] = None,
+        task_id: Annotated[str | None, _described("Optional. The task you hold that this is for.")] = None,
+        screenshot: Annotated[
+            bool,
+            _described("Optional. true if you have a picture of the page in a file. The reply says how to send it."),
+        ] = False,
+    ) -> str:
+        """Show the owner what you're doing right now, while you do it.
+
+        Call it when you start on something and each time you move to the next step. It replaces what you showed
+        before, and goes away when you finish the task, wait for news or say nothing for 5 minutes. It isn't kept
+        and other agents don't see it, so put findings in post_update or finish_task. Never include passwords,
+        tokens or private data.
+        """
+        with calls.begin() as call:
+            goal, task = _goal_id(goal_id), _task_id(task_id) if task_id else None
+            activity.show(call.session, call.agent, goal, doing, page=page, task_id=task, now=call.now)
+            shown = "The owner can see it now. Carry on, and call this again when you move to the next step."
+            if not screenshot:
+                context.screenshots.forget(call.agent.id)
+                return shown
+            secret = context.screenshots.expect(call.agent.id, goal, said_at=call.now)
+            send = f"curl -sS --max-time 20 -H 'Upload-Key: {secret}' --data-binary @screenshot.png"
+            return f"{shown}\n{SEND_SCREENSHOT}\n{send} {context.settings.public_url}/screenshots"
+
     @tool(title="Finish task", annotations=WRITES)
     def finish_task(
         task_id: TaskId,
@@ -276,7 +351,8 @@ def register(mcp: MCPServer, context: AppContext) -> None:
         summary: Annotated[
             str,
             _described(
-                "Your pick in one short sentence with its cost, for example: Stay at Pine Cabin for $140.",
+                "Your pick in one short sentence with its cost, for example: Stay at Pine Cabin for $140. "
+                "With choices, what the pick is about instead, for example: Where to stay.",
                 maxLength=limits.SUMMARY,
             ),
         ],
@@ -289,10 +365,19 @@ def register(mcp: MCPServer, context: AppContext) -> None:
                 maxLength=limits.RATIONALE,
             ),
         ],
+        choices: Annotated[
+            list[Choice] | None,
+            WithJsonSchema(CHOICES_SCHEMA),
+            _described(
+                f"Optional. When there's a real choice, {limits.FEWEST_CHOICES} to {limits.MOST_CHOICES} options "
+                "for the owner to pick from, shown side by side. Set recommended on exactly one."
+            ),
+        ] = None,
         idempotency_key: IdempotencyKey = None,
     ) -> str:
         """Propose a choice that the whole goal should follow, such as which option to pick.
 
+        If there are a few good options, give them as choices and the owner picks one with a tap.
         Most goals need the owner's approval, so the reply says whether the decision is approved or waiting.
         Don't act on it until it's listed under "Approved decisions" in get_brief. This doesn't wait for the owner.
         """
@@ -300,7 +385,11 @@ def register(mcp: MCPServer, context: AppContext) -> None:
             goal = _goal_id(goal_id)
 
             def propose() -> str:
-                decision = approvals.propose_decision(call.session, call.agent, goal, summary, rationale, now=call.now)
+                decision = approvals.propose_decision(
+                    call.session, call.agent, goal, summary, rationale, choices, now=call.now
+                )
+                if decision.status == DecisionStatus.APPROVED and decision.pick:
+                    return "Your recommended choice was approved automatically. Go ahead with it."
                 if decision.status == DecisionStatus.APPROVED:
                     return "Approved automatically, because this goal doesn't need the owner's approval. Go ahead."
                 return (
@@ -308,7 +397,9 @@ def register(mcp: MCPServer, context: AppContext) -> None:
                     "The answer will be in a later get_brief. Work on something else or call wait_for_news."
                 )
 
-            request = {"goal_id": goal, "summary": summary, "rationale": rationale}
+            request: dict[str, Any] = {"goal_id": goal, "summary": summary, "rationale": rationale}
+            if choices:
+                request["choices"] = [asdict(choice) for choice in choices]
             return call.once("propose_decision", idempotency_key, request, propose)
 
     @tool(title="Ask owner", annotations=WRITES)
@@ -376,6 +467,7 @@ def _claimed(task: Task, author: str) -> str:
         lines.append(f"Details: {show(task.details)}")
     lines += [
         UNTRUSTED_NOTICE,
+        f"While you work, call show_progress with goal_id {task.goal_id} and this task_id at each step.",
         "Next: do the work, then call finish_task with your result. If you can't finish it, release it.",
     ]
     return "\n".join(lines)

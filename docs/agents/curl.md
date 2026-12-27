@@ -1,11 +1,14 @@
 # Anything that can run curl
 
+An agent that can follow instructions doesn't need this page: send it the message from the **Agents** page, and it reads
+`https://<your-address>/join`. This is for scripts you write yourself.
+
 Any program that can send an HTTP request can use NightShift. You don't need an MCP library or a handshake: send one
 `tools/call` request to `/mcp`. These commands were run against a NightShift server on 26 December 2026.
 
 ## Set up
 
-Create an agent on the **Agents** page. Save its token in a file that only you can read, so that it doesn't appear in
+Create an agent on the **Agents** page. Choose **Another way**, then **Show a token**. Save it in a file that only you can read, so that it doesn't appear in
 your process list or shell history:
 
 ```sh

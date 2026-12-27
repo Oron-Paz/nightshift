@@ -1,6 +1,5 @@
 import functools
 import json
-import re
 
 import httpx2
 import pytest
@@ -203,8 +202,8 @@ def test_turning_it_off_or_revoking_deletes_the_key(owner, bells, database, clau
 
 def test_only_agents_that_can_be_woken_offer_it(owner, database, clock, claude, make_agent):
     muse, _ = make_agent("Muse")
-    page = owner.get("/agents").text
-    assert re.findall(r'href="/agents/([\w-]+)/wake"', page) == [str(claude.id)]
+    offers = [f'href="/agents/{agent.id}/wake"' in owner.get(f"/agents/{agent.id}").text for agent in (claude, muse)]
+    assert offers == [True, False]
     assert owner.get(f"/agents/{muse.id}/wake").status_code == 404
     with database.transaction() as session, pytest.raises(Conflict):
         wakeups.save(session, muse.id, FIRE_URL, KEY, secret=SecretStr("s" * 32), now=clock())

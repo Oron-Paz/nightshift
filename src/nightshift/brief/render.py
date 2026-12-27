@@ -12,7 +12,10 @@ from nightshift.quoting import UNTRUSTED_NOTICE, one_line
 TARGET_TOKENS = 1500
 DETAIL_LEVELS = (1, 0.5, 0.25)
 FAIR_SHARE = 3
-WHEN_DONE = "When nothing is left for you to do, call wait_for_news. It tells you when something is new."
+WHEN_DONE = (
+    "While you work, call show_progress so the owner can follow along. "
+    "When nothing is left for you to do, call wait_for_news. It tells you when something is new."
+)
 
 
 @dataclass

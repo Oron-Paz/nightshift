@@ -11,6 +11,7 @@ TOOLS = {
     "post_update",
     "add_task",
     "claim_task",
+    "show_progress",
     "finish_task",
     "propose_decision",
     "ask_owner",

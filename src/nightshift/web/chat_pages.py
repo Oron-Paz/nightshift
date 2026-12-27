@@ -10,7 +10,18 @@ from nightshift import waking
 from nightshift.context import AppContext
 from nightshift.errors import NightshiftError
 from nightshift.models import Event
-from nightshift.services import agents, approvals, events, goals, updates, waits, wakeups
+from nightshift.services import (
+    activity,
+    agents,
+    approvals,
+    connections,
+    events,
+    goals,
+    previews,
+    updates,
+    waits,
+    wakeups,
+)
 from nightshift.web import timeline
 from nightshift.web.forms import FormText, Rejected, redirect, rejected
 from nightshift.web.templating import render_page
@@ -44,9 +55,15 @@ def chat_page(
     members = [agent for agent in goals.members(session, goal_id) if not agent.revoked_at]
     bells = wakeups.by_agent(session)
     awake = wakeups.listening(session, now=context.now())
+    connected = connections.by_agent(session, members, now=context.now())
     goal = goals.get(session, goal_id)
     working = waits.working(session, goal, now=context.now())
     working_key = ",".join(str(agent.id) for agent in working)
+    doing = activity.lines(session, goal_id, now=context.now())
+    screenshots = {
+        agent_id: context.screenshots.of(agent_id, goal_id, said_at=line.said_at, now=context.now())
+        for agent_id, line in doing.items()
+    }
     return render_page(
         request,
         session,
@@ -56,6 +73,8 @@ def chat_page(
         tab="chat",
         goal=goal,
         working=working,
+        doing=doing,
+        screenshots=screenshots,
         working_key=working_key,
         working_changed=working_key != shown_working,
         has_members=bool(members),
@@ -63,12 +82,13 @@ def chat_page(
         woken=[agent for agent in members if agent.id in bells and not bells[agent.id].last_problem],
         unreachable=[agent for agent in members if agent.id in bells and bells[agent.id].last_problem],
         listening=[agent for agent in members if agent.id in awake],
+        unstarted=[agent for agent in members if not connected[agent.id].has_started],
         names=names,
         feed=_feed(partial(events.timeline, session, goal_id), names, before=before, after=after),
         before=before,
         pending=pending,
         waiting={str(approval.decision_id or approval.id): approval for approval in pending},
-        verdicts={str(decision.id): decision.status for decision in approvals.list_decisions(session, goal_id)},
+        decisions={str(decision.id): decision for decision in approvals.list_decisions(session, goal_id)},
         rejected=rejected,
     )
 
@@ -116,6 +136,18 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
     def refresh_chat(request: Request, goal_id: UUID, after: int = 0, working: str = "") -> Response:
         with context.database.transaction() as session:
             return chat_page(context, request, session, goal_id, after=after, shown_working=working)
+
+    @router.get("/goals/{goal_id:uuid}/chat/links")
+    def refresh_links(request: Request, goal_id: UUID, event: int = 0) -> Response:
+        with context.database.transaction() as session:
+            entry = timeline.entries([events.get(session, goal_id, event)], {})[0]
+            return render_page(request, session, "live/link_cards.html", now=context.now(), entry=entry)
+
+    @router.get("/previews/{preview_id:uuid}/picture")
+    def show_picture(preview_id: UUID) -> Response:
+        with context.database.transaction() as session:
+            data, media_type = previews.picture(session, preview_id)
+        return Response(data, media_type=media_type, headers={"Cache-Control": "private, max-age=86400"})
 
     @router.post("/goals/{goal_id:uuid}/chat")
     def post_message(request: Request, goal_id: UUID, background: BackgroundTasks, text: FormText = "") -> Response:

@@ -2,15 +2,15 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from nightshift import limits
 from nightshift.clock import format_time
 from nightshift.errors import Conflict, Invalid, NotFound
-from nightshift.models import Agent, EventType, Task, TaskStatus
+from nightshift.models import Activity, Agent, EventType, Task, TaskStatus
 from nightshift.quoting import UNTRUSTED_NOTICE, quote, quote_owner
-from nightshift.services import access, events, preferences, validation
+from nightshift.services import access, events, preferences, previews, validation
 
 OPEN_TASKS_IN_ERRORS = 5
 TITLE_CHARS_IN_ERRORS = 80
@@ -106,8 +106,10 @@ def finish(
         task.status = TaskStatus.OPEN
         task.claimed_by = None
     task.lease_expires_at = None
+    session.execute(delete(Activity).where(Activity.agent_id == agent.id))
     event = EventType.TASK_DONE if outcome == "done" else EventType.TASK_RELEASED
     events.record(session, task.goal_id, event, _payload(task, result=result), now=now, agent=agent)
+    previews.ask(session, result, now=now)
     return task
 
 

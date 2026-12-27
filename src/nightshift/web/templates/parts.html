@@ -16,7 +16,9 @@
 </svg>
 {% endmacro %}
 
-{% macro avatar(name) %}{% set brand = brands[name] %}<span class="avatar by-{{ brand or "other" }}" aria-hidden="true">{% if brand %}<svg><use href="/static/agents.svg#{{ brand }}"/></svg>{% else %}{{ name[:2] | capitalize }}{% endif %}</span>{% endmacro %}
+{% macro avatar(name) %}{{ mark(brands[name], name) }}{% endmacro %}
+
+{% macro mark(brand, name) %}<span class="avatar by-{{ brand or "other" }}" aria-hidden="true">{% if brand %}<svg><use href="/static/agents.svg#{{ brand }}"/></svg>{% else %}{{ name[:2] | capitalize }}{% endif %}</span>{% endmacro %}
 
 {% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endmacro %}
 
@@ -36,10 +38,38 @@
 
 {% macro typed(form, name) %}{% if rejected and rejected.form == form %}{{ rejected.values.get(name, "") }}{% endif %}{% endmacro %}
 
+{% macro linked(text) %}{% for piece in text | pieces %}{% if piece.url %}<a class="outside" dir="ltr" href="{{ piece.url }}" target="_blank" rel="noopener noreferrer nofollow">{{ piece.text }}</a>{% else %}{{ piece }}{% endif %}{% endfor %}{% endmacro %}
+
+{% macro link_cards(text, refresh="") %}
+{% set cards = cards_for(text) %}
+{% if cards %}
+<ul class="link-cards{% if cards | selectattr("picture") | list %} with-pictures{% endif %}" aria-label="Links" aria-live="off" {% if refresh and cards | selectattr("is_loading") | list %}hx-get="{{ refresh }}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+  {% for card in cards %}
+  {% set site = card.link.host.removeprefix("www.") %}
+  <li>
+    <a class="link-card" href="{{ card.link.url }}" target="_blank" rel="noopener noreferrer nofollow">
+      <span class="link-picture" aria-hidden="true">{% if card.picture %}<img src="{{ card.picture }}" alt="" loading="lazy" decoding="async">{% else %}{{ site[0] }}{% endif %}</span>
+      <span class="link-words">
+        {% if card.title %}
+        <span class="link-title" dir="auto">{{ card.title }}</span>
+        {% if card.description %}<span class="link-about" dir="auto">{{ card.description }}</span>{% endif %}
+        {% else %}
+        <span class="link-title" dir="auto">{{ card.link.path or site }}</span>
+        <span class="link-about">{{ "Getting a preview" if card.is_loading else "No preview from this site" }}</span>
+        {% endif %}
+        <span class="link-site">{% if card.price %}<b>{{ card.price }}</b> {% endif %}{% if card.site %}<bdi>{{ card.site }}</bdi> {% endif %}<bdi>{{ site }}</bdi>{% if card.goes_to %} <span>Goes to <bdi>{{ card.goes_to }}</bdi></span>{% endif %}</span>
+      </span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endmacro %}
+
 {% macro said(who, text) %}
 <figure class="said">
   <figcaption><bdi>{{ who }}</bdi> (agent) wrote</figcaption>
-  <blockquote dir="auto">{{ text }}</blockquote>
+  <blockquote dir="auto">{{ linked(text) }}</blockquote>
 </figure>
 {% endmacro %}
 
@@ -61,6 +91,7 @@
 {% if row.goal.status == "paused" %}Paused. Agents won't work on it until you resume it.
 {% elif row.goal.status == "done" %}Finished.
 {% elif row.goal.status == "cancelled" %}Cancelled.
+{% elif row.doing %}<bdi>{{ names[row.doing[0].agent_id] }}</bdi><span class="visually-hidden"> (agent)</span> is working: <q dir="auto">{{ row.doing[0].text }}</q>{% if row.doing | length > 1 %} and {{ row.doing | length - 1 }} more {{ "agent is" if row.doing | length == 2 else "agents are" }} working{% endif %}.
 {% elif row.held %}<bdi>{{ names[row.held[0].claimed_by] }}</bdi> is working on <q dir="auto">{{ row.held[0].title }}</q>{% if row.held | length > 1 %} and {{ row.held | length - 1 }} more {{ "task is" if row.held | length == 2 else "tasks are" }} in progress{% endif %}.
 {% elif not row.members | rejectattr("revoked_at") | list %}No agents are on this goal, so nobody is working on it.
 {% elif row.ready %}{{ row.ready }} {{ "task is" if row.ready == 1 else "tasks are" }} ready for the next agent that checks in.
@@ -83,9 +114,9 @@
 </ul>
 {% endmacro %}
 
-{% macro way(kind) %}
+{% macro way(kind, primary=false) %}
 {% if kind.path %}<span class="way">{% for place in kind.path %}{% if not loop.first %} <span aria-hidden="true">→</span><span class="visually-hidden">, then</span> {% endif %}<b>{{ place }}</b>{% endfor %}</span>{% endif %}
-{% if kind.link %}<a class="button" href="{{ kind.link }}" target="_blank" rel="noopener noreferrer">Open that page</a>{% endif %}
+{% if kind.link %}<a class="button {{ "primary" if primary }}" href="{{ kind.link }}" target="_blank" rel="noopener noreferrer">{{ kind.link_label or "Open that page" }}</a>{% endif %}
 {% endmacro %}
 
 {% macro copyable(id, label, text) %}
@@ -93,5 +124,26 @@
   <h3 id="{{ id }}-label">{{ label }}</h3>
   <pre id="{{ id }}" tabindex="0" aria-labelledby="{{ id }}-label">{{ text }}</pre>
   <button type="button" data-copy="{{ id }}" aria-describedby="{{ id }}-label" hidden>Copy</button>
+</div>
+{% endmacro %}
+
+{% macro words(text) %}
+<blockquote dir="auto">
+  {% for block in text | blocks %}
+  {% if block.kind == "ordered" %}
+  <ol>{% for number, item in block["items"] %}<li value="{{ number }}" dir="auto">{{ linked(item) }}</li>{% endfor %}</ol>
+  {% elif block.kind == "bulleted" %}
+  <ul>{% for _, item in block["items"] %}<li dir="auto">{{ linked(item) }}</li>{% endfor %}</ul>
+  {% else %}
+  <p dir="auto">{{ linked(block.text) }}</p>
+  {% endif %}
+  {% endfor %}
+</blockquote>
+{% endmacro %}
+
+{% macro folding(id, text) %}
+<div class="folding">
+  {{ words(text) }}
+  {% if text is long %}<details class="more" id="{{ id }}"><summary><span class="when-closed">Read more</span><span class="when-open">Show less</span></summary></details>{% endif %}
 </div>
 {% endmacro %}

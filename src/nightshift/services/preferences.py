@@ -21,6 +21,7 @@ def save(
     tasks_per_agent: int,
     agents_write_guides: bool,
     agent_wakes_per_day: int,
+    show_link_previews: bool,
 ) -> Preferences:
     _check("Hours between check-ins", check_in_hours, limits.MAX_CHECK_IN_HOURS)
     _check("Requests waiting for you", requests_per_agent, limits.MAX_REQUESTS_PER_AGENT)
@@ -36,6 +37,7 @@ def save(
             tasks_per_agent=tasks_per_agent,
             agents_write_guides=agents_write_guides,
             agent_wakes_per_day=agent_wakes_per_day,
+            show_link_previews=show_link_previews,
         )
     )
 
@@ -50,6 +52,7 @@ def _defaults() -> Preferences:
         tasks_per_agent=limits.HELD_TASKS_PER_AGENT,
         agents_write_guides=False,
         agent_wakes_per_day=limits.AGENT_WAKES_PER_DAY,
+        show_link_previews=True,
     )
 
 

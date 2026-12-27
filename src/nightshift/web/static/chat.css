@@ -245,27 +245,31 @@
   margin-top: 0.25rem;
 }
 
-.words blockquote > * + * {
+.folding blockquote {
+  white-space: normal;
+}
+
+:is(.words, .folding) blockquote > * + * {
   margin-top: 0.5rem;
 }
 
-.words blockquote > *,
-.words blockquote li {
+:is(.words, .folding) blockquote > *,
+:is(.words, .folding) blockquote li {
   white-space: pre-line;
 }
 
-.words blockquote :is(ol, ul) {
+:is(.words, .folding) blockquote :is(ol, ul) {
   display: grid;
   gap: 0.3rem;
   padding-left: 1.375rem;
   white-space: normal;
 }
 
-.words blockquote ul {
+:is(.words, .folding) blockquote ul {
   list-style: disc;
 }
 
-.words blockquote li {
+:is(.words, .folding) blockquote li {
   padding-left: 0.2rem;
 }
 
@@ -317,6 +321,14 @@
   border-radius: var(--round-large);
 }
 
+.words .offered {
+  display: grid;
+  gap: 0.3rem;
+  margin-top: 0.625rem;
+  padding-left: 1.25rem;
+  list-style: disc;
+}
+
 .request-state {
   display: flex;
   align-items: center;
@@ -346,15 +358,72 @@
   color: var(--done);
 }
 
+#working {
+  max-width: 44rem;
+  margin-inline: auto;
+}
+
 .working {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  max-width: 44rem;
-  margin-inline: auto;
-  padding-bottom: 1rem;
+  margin: 0 0 1rem;
   color: var(--muted);
   font-size: var(--caption);
+}
+
+.working:has(.line) {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr) auto auto;
+  align-items: start;
+  gap: 0 0.75rem;
+  width: min(26rem, 100%);
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--line);
+  border-radius: var(--round-large);
+}
+
+.working:has(.line) > .dots {
+  grid-area: 1 / 4;
+  padding: 0.45rem 0 0;
+  background: none;
+}
+
+.working:has(.line) > .doing {
+  grid-area: 1 / 2 / auto / -1;
+}
+
+.doing:has(.line) > .meta:first-child {
+  padding-right: 7.5rem;
+}
+
+.doing .actor {
+  color: var(--ink);
+}
+
+.doing .line {
+  color: var(--ink);
+  font-size: var(--title);
+  line-height: 1.4;
+}
+
+.working .said-when {
+  grid-area: 1 / 3;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+}
+
+.said-when:empty {
+  display: none;
+}
+
+.doing .site {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.5rem;
 }
 
 .dots {
@@ -396,6 +465,31 @@
     opacity: 1;
     transform: translateY(-0.3rem);
   }
+}
+
+.screenshot {
+  grid-area: 2 / 2 / auto / -1;
+}
+
+.screenshot:not(:has(img)) {
+  display: none;
+}
+
+.screenshot a {
+  display: block;
+  margin: 0.625rem 0 0.25rem;
+}
+
+.screenshot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 14rem;
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  background: var(--subtle);
+  object-fit: cover;
+  object-position: top;
 }
 
 #chat-loop {

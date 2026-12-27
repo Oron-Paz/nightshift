@@ -1,0 +1,53 @@
+{% import "parts.html" as parts with context %}
+{% set stage = connection.stage %}
+{% set yours = stage in ("expired", "no_goal", "not_started", "quiet") %}
+{% set headline %}
+{% if stage == "waiting" %}Waiting for <bdi>{{ agent.name }}</bdi> to sign in
+{% elif stage == "invited" %}Waiting for <bdi>{{ agent.name }}</bdi> to join
+{% elif stage == "expired" %}That message ran out
+{% elif stage == "joined" %}<bdi>{{ agent.name }}</bdi> has its own key
+{% elif stage == "no_goal" %}<bdi>{{ agent.name }}</bdi> is connected
+{% elif stage == "not_started" %}<bdi>{{ agent.name }}</bdi> is connected
+{% elif stage == "working" %}<bdi>{{ agent.name }}</bdi> is on it
+{% elif stage == "quiet" %}<bdi>{{ agent.name }}</bdi> has gone quiet
+{% else %}<bdi>{{ agent.name }}</bdi> is listening{% endif %}
+{% endset %}
+{% set advice %}
+{% if stage == "waiting" %}{% if kind.steps %}Follow the steps below. This changes by itself.{% else %}Make a message for it below.{% endif %}
+{% elif stage == "invited" %}Paste the message into <bdi>{{ agent.name }}</bdi>. This changes by itself.
+{% elif stage == "expired" %}<bdi>{{ agent.name }}</bdi> didn't use it in time. Make a new one below.
+{% elif stage == "joined" %}It should read its first goal in a moment. If nothing happens, send it the message below.
+{% elif stage == "no_goal" %}It has nothing to do yet. Put it on a goal.
+{% elif stage == "not_started" %}It won't start until you tell it to. Send it this message.
+{% elif stage == "working" %}It has read its goal. It starts listening when it has nothing left to do.
+{% elif stage == "quiet" %}It isn't listening, so it only sees news when it checks in again. To start it now, send it this message.
+{% else %}You're all set. Write in a goal's chat and it will see it within a minute.{% endif %}
+{% endset %}
+{% if oob %}<p id="announcer" class="visually-hidden" role="status" hx-swap-oob="true">{{ headline }}. {{ advice }}</p>{% endif %}
+<section id="connection" class="connection {{ "is-connected" if connection.is_connected }} {{ "needs-you" if yours }}" aria-labelledby="connection-title"
+  hx-get="/agents/{{ agent.id }}/live?shown={{ stage }}" hx-trigger="every 3s" hx-swap="outerHTML">
+  <h2 id="connection-title"><span>{{ headline }}</span></h2>
+  <p>{{ advice }}</p>
+  <ol class="progress-steps">
+    {% set steps = [("Signed in", connection.is_connected), ("Read its first goal", connection.has_read), ("Listening for news", stage == "listening")] %}
+    {% set current = steps | rejectattr(1) | first %}
+    {% for label, done in steps %}
+    <li {% if (label, done) == current %}aria-current="step"{% endif %}>{{ parts.icon("done" if done else "open") }}<span>{{ label }}<span class="visually-hidden">{{ ", done" if done else ", not yet" }}</span></span></li>
+    {% endfor %}
+  </ol>
+  {% if stage == "no_goal" %}
+  {{ parts.problem("goal") }}
+  <div class="goal-choices">
+    {% for goal in other_goals %}
+    <form method="post" action="/agents/{{ agent.id }}/goals">{{ parts.csrf() }}<input type="hidden" name="goal_id" value="{{ goal.id }}"><button><span class="visually-hidden">Add it to </span><span dir="auto">{{ goal.title }}</span></button></form>
+    {% endfor %}
+    <a class="button {{ "primary" if not other_goals }}" href="/goals/new?agent={{ agent.id }}">New goal</a>
+  </div>
+  {% elif stage in ("joined", "not_started", "quiet") %}
+  {{ parts.copyable("start-" ~ agent.id, "Message", start_message) }}
+  {% if start_link %}<a class="button" href="{{ start_link }}" target="_blank" rel="noopener noreferrer">{{ kind.start_label }}</a>{% endif %}
+  {% if stage == "not_started" %}<p class="hint">If it asks to use a NightShift tool, choose the option to always allow it.</p>{% endif %}
+  {% elif stage in ("working", "listening") %}
+  <p class="goal-choices">{% for goal in goals %}<a class="button" href="/goals/{{ goal.id }}" dir="auto">{{ goal.title }}</a>{% endfor %}</p>
+  {% endif %}
+</section>

@@ -59,6 +59,7 @@ class Requests:
     pending: list[Approval]
     answered: list[Approval]
     answered_count: int
+    proposals: dict[UUID, Decision]
     last_proposed: datetime | None
 
 
@@ -224,5 +225,6 @@ def _requests(session: Session, goal_id: UUID) -> Requests:
         pending=approvals.list_pending(session, goal_id),
         answered=list(answered),
         answered_count=session.scalar(select(func.count()).select_from(Approval).where(*is_answered)) or 0,
+        proposals={decision.id: decision for decision in approvals.list_decisions(session, goal_id)},
         last_proposed=session.scalar(select(func.max(Decision.created_at)).where(Decision.goal_id == goal_id)),
     )

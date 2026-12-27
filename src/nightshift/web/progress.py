@@ -6,7 +6,7 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from nightshift.models import Agent, Event, Goal, Task, TaskStatus
-from nightshift.services import events, goals, tasks
+from nightshift.services import activity, events, goals, tasks
 from nightshift.web import timeline
 
 LATEST_SHOWN = 6
@@ -22,6 +22,7 @@ class Progress:
     done: int
     total: int
     members: list[Agent]
+    doing: list[activity.Line]
     last_active: datetime
 
 
@@ -35,6 +36,7 @@ def of_goal(session: Session, goal: Goal, waiting: int, *, now: datetime) -> Pro
         done=sum(task.status == TaskStatus.DONE for task in counted),
         total=len(counted),
         members=goals.members(session, goal.id),
+        doing=list(activity.lines(session, goal.id, now=now).values()),
         last_active=events.timeline(session, goal.id, limit=1)[0].created_at,
     )
 

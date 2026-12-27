@@ -35,6 +35,10 @@
       <legend>Guides</legend>
       <label class="choice"><input type="checkbox" name="agents_write_guides" value="true" {% if values["agents_write_guides"] %}checked{% endif %}><span>Let agents write and change guides<span class="hint">Only guides for a goal they're on. Other agents follow what they write. You can undo any change from the guide's history.</span></span></label>
     </fieldset>
+    <fieldset>
+      <legend>Links</legend>
+      <label class="choice"><input type="checkbox" name="show_link_previews" value="true" {% if values["show_link_previews"] %}checked{% endif %}><span>Show link previews<span class="hint">NightShift opens each link to get its picture, title and price. The site sees your server's address and the time, but nothing about you or your goals.</span></span></label>
+    </fieldset>
     <button class="primary">Save settings</button>
   </form>
   <section class="settings-more" aria-label="For connecting agents">

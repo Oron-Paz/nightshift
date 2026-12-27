@@ -1,28 +1,17 @@
 {% import "parts.html" as parts with context %}
 
-{% macro words(entry) %}
-<blockquote dir="auto">
-  {% for block in entry.blocks %}
-  {% if block.kind == "ordered" %}
-  <ol>{% for number, item in block["items"] %}<li value="{{ number }}" dir="auto">{{ item }}</li>{% endfor %}</ol>
-  {% elif block.kind == "bulleted" %}
-  <ul>{% for _, item in block["items"] %}<li dir="auto">{{ item }}</li>{% endfor %}</ul>
-  {% else %}
-  <p dir="auto">{{ block.text }}</p>
-  {% endif %}
-  {% endfor %}
-</blockquote>
-{% endmacro %}
+{% macro cards(entry) %}{{ parts.link_cards(entry.linking_text, "/goals/" ~ entry.goal_id ~ "/chat/links?event=" ~ entry.id) }}{% endmacro %}
 
 {% macro request_state(entry, oob=false) %}
 {% set approval = waiting.get(entry.request) %}
-{% set verdict = "answered" if entry.is_question else verdicts.get(entry.request) %}
+{% set decision = decisions.get(entry.request) %}
+{% set verdict = "answered" if entry.is_question else decision.status %}
 <p class="request-state" id="state-{{ entry.request }}" {% if oob %}hx-swap-oob="true"{% endif %}>
   {% if approval %}
   <span class="waiting">Waiting for you</span>
   <a class="button" href="/goals/{{ entry.goal_id }}/tasks#request-{{ approval.id }}">{{ "Answer" if entry.is_question else "Review" }}</a>
   {% elif verdict %}
-  <span class="verdict-{{ verdict }}">{{ parts.icon("cancelled" if verdict == "rejected" else "done") }}{{ verdict | capitalize }}</span>
+  <span class="verdict-{{ verdict }}">{{ parts.icon("cancelled" if verdict == "rejected" else "done") }}{% if decision and decision.pick %}<span>Picked <bdi>{{ decision.pick.name }}</bdi></span>{% else %}{{ verdict | capitalize }}{% endif %}</span>
   {% endif %}
 </p>
 {% endmacro %}
@@ -34,11 +23,15 @@
   <div class="words{{ " is-request" if entry.is_request }}">
     {% if entry.is_request %}
     <p class="lead">{{ entry.before }}</p>
-    <blockquote dir="auto"><strong>{{ entry.subject }}</strong></blockquote>
+    <blockquote dir="auto"><strong>{{ parts.linked(entry.subject) }}</strong></blockquote>
     {% elif not entry.is_plain %}
     <p class="lead">{% if entry.is_result %}{{ parts.icon("done") }}{% endif %}<span>{{ "about" if entry.is_update else entry.before }}{% if entry.subject %} <q dir="auto">{{ entry.subject }}</q>{% endif %}</span></p>
     {% endif %}
-    {% if entry.body %}{{ words(entry) }}{% endif %}
+    {% if entry.body and entry.is_request %}{{ parts.folding("why-" ~ entry.id, entry.body) }}{% elif entry.body %}{{ parts.words(entry.body) }}{% endif %}
+    {{ cards(entry) }}
+    {% if entry.choices %}
+    <ul class="offered">{% for choice in entry.choices %}<li dir="auto"><b>{{ choice.name }}</b> <span class="meta">{{ choice.fact }}</span></li>{% endfor %}</ul>
+    {% endif %}
     {% if entry.is_request %}{{ request_state(entry) }}{% endif %}
   </div>
 </li>
@@ -61,4 +54,34 @@
     </ul>
   </details>
 </li>
+{% endmacro %}
+
+{% macro doing_now(agent, oob=false) %}
+{% set line = doing.get(agent.id) %}
+<div class="doing" id="doing-{{ agent.id }}" {% if oob %}hx-swap-oob="true"{% endif %}>
+  {% if line %}
+  <p class="meta"><bdi class="actor">{{ agent.name }}</bdi> (agent)</p>
+  <p class="line" dir="auto">{{ line.text }}</p>
+  {% if line.task %}<p class="meta" dir="auto">{{ line.task.title }}</p>{% endif %}
+  {% if line.site %}<p class="site"><span>{{ line.site }}</span>{% if line.link %}<a class="button" href="{{ line.link }}" target="_blank" rel="noopener noreferrer">Open site</a>{% endif %}</p>{% endif %}
+  {% else %}
+  <p><bdi>{{ agent.name }}</bdi> is working</p>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% macro said_when(agent, oob=false) %}
+{% set line = doing.get(agent.id) %}
+<p class="said-when" id="said-when-{{ agent.id }}" aria-live="off" {% if oob %}hx-swap-oob="true"{% endif %}>{% if line %}{{ parts.ago(line.said_at) }}{% endif %}</p>
+{% endmacro %}
+
+{% macro screenshot_from(agent, oob=false) %}
+{% set shot = screenshots.get(agent.id) %}
+<div class="screenshot" id="screenshot-{{ agent.id }}" aria-live="off" {% if oob %}hx-swap-oob="true"{% endif %}>
+  {% if shot %}
+  {% set address = "/goals/" ~ goal.id ~ "/agents/" ~ agent.id ~ "/screenshot?at=" ~ shot.taken_at.timestamp() %}
+  <a href="{{ address }}" target="_blank" rel="noopener"><img src="{{ address }}" width="{{ shot.picture.width }}" height="{{ shot.picture.height }}" alt="Screenshot from {{ agent.name }} (agent)"></a>
+  <p class="meta">Screenshot from {{ parts.time_only(shot.taken_at) }}</p>
+  {% endif %}
+</div>
 {% endmacro %}

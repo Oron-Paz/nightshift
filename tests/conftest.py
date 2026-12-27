@@ -1,15 +1,17 @@
 import os
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from uuid import uuid4
 
+import httpx2
 import psycopg
 import pytest
 from psycopg import sql
 from pydantic import SecretStr
 from sqlalchemy import make_url, text
 
-from nightshift import migrate
+from nightshift import migrate, outbound, previewing
 from nightshift.config import Settings
 from nightshift.db import Database
 from nightshift.models import Agent, Base, Goal
@@ -20,6 +22,31 @@ SERVER_URL = os.environ.get(
 )
 OWNER_PASSWORD = "correct horse battery"
 START = datetime(2026, 1, 5, 9, 0, tzinfo=UTC)
+
+
+class FakeWeb:
+    """Stands in for every other site. Anything not listed here answers 404."""
+
+    def __init__(self) -> None:
+        self.answers: dict[str, httpx2.Response] = {}
+        self.addresses: dict[str, list[str]] = {}
+        self.requests: list[httpx2.Request] = []
+
+    def serve(self, url: str, body: str | bytes = b"", *, status: int = 200, **headers: str) -> None:
+        data = body.encode() if isinstance(body, str) else body
+        sent = {name.replace("_", "-"): value for name, value in ({"content_type": "text/html"} | headers).items()}
+        self.answers[url] = httpx2.Response(status, headers=sent, stream=httpx2.ByteStream(data))
+
+    @property
+    def asked(self) -> list[str]:
+        return [f"https://{request.headers['host']}{request.url.raw_path.decode()}" for request in self.requests]
+
+    async def resolve(self, host: str, port: int, **options: object) -> list[tuple[object, ...]]:
+        return [(None, None, None, "", (found, port)) for found in self.addresses.get(host, ["93.184.215.14"])]
+
+    def answer(self, request: httpx2.Request) -> httpx2.Response:
+        self.requests.append(request)
+        return self.answers.get(self.asked[-1]) or httpx2.Response(404)
 
 
 class FakeClock:
@@ -63,6 +90,20 @@ def database(shared_database: Database) -> Database:
         session.execute(text(f"TRUNCATE {tables} RESTART IDENTITY"))
         session.execute(text("ALTER TABLE events ENABLE TRIGGER events_append_only"))
     return shared_database
+
+
+@pytest.fixture(autouse=True)
+def no_background_previews(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(previewing, "run", lambda context, stop: None)
+
+
+@pytest.fixture
+def other_sites(monkeypatch: pytest.MonkeyPatch) -> FakeWeb:
+    web = FakeWeb()
+    monkeypatch.setattr(outbound.anyio, "getaddrinfo", web.resolve)
+    client = partial(httpx2.AsyncClient, transport=httpx2.MockTransport(web.answer))
+    monkeypatch.setattr(outbound.httpx2, "AsyncClient", client)
+    return web
 
 
 @pytest.fixture

@@ -29,8 +29,7 @@ None.
 - 6m ago, Grok gave up «Call hotel 17»: «Nobody answered.»
 - 8m ago, Grok gave up «Call hotel 16»: «Nobody answered.»
 - 10m ago, Grok gave up «Call hotel 15»: «Nobody answered.»
-- 12m ago, Grok gave up «Call hotel 14»: «Nobody answered.»
-(483 older not shown)
+(484 older not shown)
 Also: 195 tasks added, 315 tasks claimed.
 
 ## Tasks you hold
@@ -56,4 +55,4 @@ Nothing.
 
 ## Suggested next step
 Claim task 00000000-0000-0000-0000-000000000006 with claim_task, do the work, then call finish_task with the result itself, key facts first.
-When nothing is left for you to do, call wait_for_news. It tells you when something is new.
+While you work, call show_progress so the owner can follow along. When nothing is left for you to do, call wait_for_news. It tells you when something is new.
