@@ -3,8 +3,8 @@ import re
 
 import pytest
 
-from nightshift.models import DecisionPolicy
-from nightshift.services import approvals, tasks, updates
+from nightshift.models import DecisionPolicy, GoalAgent
+from nightshift.services import agents, approvals, events, tasks, updates, waits
 
 
 def text_of(page: str) -> str:
@@ -59,7 +59,7 @@ def test_owner_posts_to_the_chat(owner, make_goal, muse):
     assert page.url.path == f"/goals/{goal.id}/chat"
     bubble = next(part for part in page.text.split("<li ") if "bubble from-owner" in part)
     assert "Two nights only.\nThanks.</p>" in bubble
-    assert "Agents read this at their next check-in, not right away." in page.text
+    assert "next check-in" not in page.text
 
 
 def test_a_refused_message_keeps_what_was_typed(owner, make_goal):
@@ -92,7 +92,7 @@ def test_load_earlier_reaches_every_event_once(owner, make_goal, muse, post):
 def test_refresh_sends_only_newer_messages_without_gaps(owner, make_goal, muse, post):
     goal = make_goal(muse)
     page = owner.get(f"/goals/{goal.id}/chat").text
-    poll = re.search(r'hx-get="(/goals/[^"]+/chat/live\?after=\d+)"', page)
+    poll = re.search(r'hx-get="(/goals/[^"]+/chat/live\?after=\d+)&amp;', page)
     assert poll
     post(goal, *(f"Update {number}." for number in range(130)))
     live = owner.get(poll[1]).text
@@ -121,8 +121,8 @@ def test_requests_say_whether_they_still_need_the_owner(owner, database, clock, 
     chat = f"/goals/{goal.id}/chat"
     page = owner.get(chat).text
     assert text_of(page.split('role="log"')[1].split("</ol>")[0]).count("Waiting for you") == 2
-    assert f'href="/goals/{goal.id}#request-{question.id}">Answer</a>' in page
-    assert f'href="/goals/{goal.id}#request-{decision.id}">Review</a>' in page
+    assert f'href="/goals/{goal.id}/tasks#request-{question.id}">Answer</a>' in page
+    assert f'href="/goals/{goal.id}/tasks#request-{decision.id}">Review</a>' in page
     with database.transaction() as session:
         approvals.answer_question(session, question.id, "The first", now=clock())
         approvals.resolve_decision(session, decision.id, approve=False, now=clock())
@@ -161,3 +161,46 @@ def test_lists_in_messages_are_lists(owner, make_goal, muse, post):
     assert '<li value="2" dir="auto">Hostel &lt;b&gt;\n$52</li><li value="3" dir="auto">Motel</li></ol>' in page
     assert '<ul><li dir="auto">One bed</li></ul>' in page
     assert '<p dir="auto">More soon.</p>' in page
+
+
+def test_a_goal_opens_on_its_chat(owner, make_goal):
+    goal = make_goal()
+    assert 'id="messages"' in owner.get(f"/goals/{goal.id}").text
+    assert "What you asked for" in owner.get(f"/goals/{goal.id}/tasks").text
+
+
+def test_dots_show_while_an_agent_works(owner, database, clock, muse, make_goal):
+    goal = make_goal(muse)
+    chat, dots = f"/goals/{goal.id}", "Muse is working"
+
+    def shown(path: str = chat) -> bool:
+        return dots in text_of(owner.get(path).text)
+
+    def call(action, *args):
+        with database.transaction() as session:
+            agent = session.merge(muse)
+            agents.mark_seen(agent, now=clock())
+            return action(session, agent, *args, now=clock())
+
+    assert not shown()
+    task = call(lambda session, agent, now: tasks.add(session, goal.id, "Find lodging", agent=agent, now=now))
+    assert shown()
+    assert shown(f"{chat}/chat/live")
+    assert not shown(f"{chat}/chat/live?working={muse.id}")
+    clock.advance(minutes=2)
+    assert not shown()
+
+    call(tasks.claim, task.id)
+    clock.advance(minutes=4)
+    assert shown()
+    clock.advance(minutes=2)
+    assert not shown()
+
+    call(updates.post, goal.id, "Still looking.")
+    assert shown()
+    with database.transaction() as session:
+        session.get_one(GoalAgent, (goal.id, muse.id)).last_event_offered = events.timeline(session, goal.id)[0].id
+    wait = call(waits.start)
+    assert not shown()
+    call(waits.cancel, wait.id)
+    assert not shown()

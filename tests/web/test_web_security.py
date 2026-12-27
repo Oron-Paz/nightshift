@@ -77,8 +77,7 @@ def test_agent_text_is_escaped_everywhere(owner, database, clock):
         notes.remember(session, agent, goal.id, XSS[1:80], f"kept\nnew {XSS}", note_id=note.id, version=1, now=clock())
 
     goal_pages = [
-        f"/goals/{goal.id}{page}"
-        for page in ("", "/live", "/tasks", "/live?tab=tasks", "/edit", "/chat", "/chat/live", "/context")
+        f"/goals/{goal.id}{page}" for page in ("", "/live", "/tasks", "/edit", "/chat", "/chat/live", "/context")
     ]
     note_pages = [f"/context/{note.id}{page}" for page in ("", "/edit", "/history", "/history?version=1")]
     for path in ("/", "/live", "/agents", "/context", *goal_pages, *note_pages):
@@ -97,7 +96,7 @@ def test_agent_text_is_marked_as_from_an_agent(owner, database, clock, make_agen
     goal = make_goal(muse)
     with database.transaction() as session:
         updates.post(session, muse, goal.id, "Cabins cost $120.", now=clock())
-    page = owner.get(f"/goals/{goal.id}").text
+    page = owner.get("/").text
     assert re.search(r"Muse</bdi><span[^>]*> \(agent\)</span>: <span[^>]*>Cabins cost \$120\.", page)
 
 

@@ -115,7 +115,7 @@ def test_tasks_show_who_holds_them_and_until_when(owner, database, clock, make_a
     with database.transaction() as session:
         task = tasks.list_for_goal(session, goal.id)[0]
         tasks.claim(session, muse, task.id, 60, now=clock())
-    assert "Muse is working on Find lodging ." in text_of(owner.get(f"/goals/{goal.id}").text)
+    assert "Muse is working on Find lodging" in text_of(owner.get("/").text)
     page = text_of(owner.get(f"/goals/{goal.id}/tasks").text)
     assert "In progress 1 Find lodging Muse has this until 2026-01-05 10:00 UTC , in 1 h Added by you" in page
     clock.advance(hours=2)
@@ -131,7 +131,7 @@ def test_a_refused_task_keeps_what_was_typed(owner, make_goal):
     response = owner.post(f"/goals/{goal.id}/tasks", {"title": "Fine", "details": "x" * 2001})
     assert response.status_code == 422
     assert 'value="Fine"' in response.text
-    assert "The limit is 2000" in response.text
+    assert response.text.count("The limit is 2000") == 1
     assert "data-unsaved" in response.text
 
 
@@ -157,8 +157,7 @@ def test_live_refresh_swaps_only_what_changes(owner, make_agent, make_goal):
     always = {"waiting-count", "side-goals"}
     for path, sections in (
         ("/live", {"announcer", "requests", "goal-list", "latest"}),
-        (f"/goals/{goal.id}/live", {"announcer", "requests", "progress", "latest"}),
-        (f"/goals/{goal.id}/live?tab=tasks", {"tasks", "decisions"}),
+        (f"/goals/{goal.id}/live", {"announcer", "requests", "tasks", "decisions"}),
     ):
         live = owner.get(path).text
         assert set(re.findall(r'id="([^"]+)"[^>]*hx-swap-oob="true"', live)) == always | sections

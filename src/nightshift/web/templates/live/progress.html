@@ -1,8 +1,0 @@
-{% import "parts.html" as parts with context %}
-<section id="progress" class="where" aria-labelledby="progress-title" {% if oob %}hx-swap-oob="true"{% endif %}>
-  <h2 id="progress-title">Where it stands</h2>
-  <div class="blank">
-    <p>{{ parts.doing(progress) }}</p>
-    {% if progress.total %}<p class="goal-progress"><progress max="{{ progress.total }}" value="{{ progress.done }}" aria-hidden="true"></progress><a href="/goals/{{ goal.id }}/tasks">{{ progress.done }} of {{ progress.total }} tasks done</a></p>{% endif %}
-  </div>
-</section>

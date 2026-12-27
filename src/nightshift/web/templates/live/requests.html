@@ -54,7 +54,7 @@
   {% set shown = pending | map(attribute="id") | map("string") | list %}
   {% if back == "home" %}<h1 id="requests-title">{% if pending %}{{ pending | length }} {{ "thing needs" if pending | length == 1 else "things need" }} your answer{% else %}Nothing needs you right now{% endif %}</h1>
   {% elif pending %}<h2 id="requests-title">Needs your answer</h2>{% endif %}
-  {% if rejected and rejected.form not in shown and rejected.form != "members" %}{{ parts.problem(rejected.form) }}{% endif %}
+  {% if rejected and rejected.form not in shown and rejected.form not in ("members", "task", "tasks") %}{{ parts.problem(rejected.form) }}{% endif %}
   {% for approval in pending %}
   {{ card(approval, names[approval.requested_by], decisions_by_id.get(approval.decision_id)) }}
   {% endfor %}

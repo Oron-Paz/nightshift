@@ -1,0 +1,6 @@
+{% import "parts.html" as parts with context %}
+<div id="working" role="status" {% if oob %}hx-swap-oob="true"{% endif %}>
+  {% for agent in working %}
+  <p class="working">{{ parts.avatar(agent.name) }}<span class="dots by-{{ brands[agent.name] or "other" }}" aria-hidden="true"><i></i><i></i><i></i></span><span><bdi>{{ agent.name }}</bdi> is working</span></p>
+  {% endfor %}
+</div>

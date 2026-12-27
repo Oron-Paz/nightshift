@@ -20,7 +20,7 @@
 <p class="request-state" id="state-{{ entry.request }}" {% if oob %}hx-swap-oob="true"{% endif %}>
   {% if approval %}
   <span class="waiting">Waiting for you</span>
-  <a class="button" href="/goals/{{ entry.goal_id }}#request-{{ approval.id }}">{{ "Answer" if entry.is_question else "Review" }}</a>
+  <a class="button" href="/goals/{{ entry.goal_id }}/tasks#request-{{ approval.id }}">{{ "Answer" if entry.is_question else "Review" }}</a>
   {% elif verdict %}
   <span class="verdict-{{ verdict }}">{{ parts.icon("cancelled" if verdict == "rejected" else "done") }}{{ verdict | capitalize }}</span>
   {% endif %}

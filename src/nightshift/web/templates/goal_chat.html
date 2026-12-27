@@ -13,11 +13,12 @@
           {% endif %}
           {% if not feed.earlier %}
           <li class="intro">
-            <p>{% if has_members %}Everything agents do on this goal shows up here, and you can write to them below.{% else %}No agents are on this goal yet. <a href="/goals/{{ goal.id }}#members">Add an agent</a> to get started.{% endif %}</p>
+            <p>{% if has_members %}Everything agents do on this goal shows up here, and you can write to them below.{% else %}No agents are on this goal yet. <a href="/goals/{{ goal.id }}/tasks#members">Add an agent</a> to get started.{% endif %}</p>
           </li>
           {% endif %}
           {% include "live/feed_items.html" %}
         </ol>
+        {% if not before %}{% include "live/working.html" %}{% endif %}
         {% if before %}<p class="pager"><a class="button" href="{{ here }}">Back to the newest</a></p>{% endif %}
       </div>
     </div>
@@ -30,7 +31,6 @@
 {{ parts.typed("message", "text") }}</textarea>
       <button class="primary">Send</button>
       {% include "live/chat_hint.html" %}
-      <p class="hint keys" aria-hidden="true"><kbd>Enter</kbd> to send, <kbd>Shift</kbd> with <kbd>Enter</kbd> for a new line</p>
     </form>
 </section>
 {% if not before %}{% include "live/chat_poll.html" %}{% endif %}

@@ -32,7 +32,7 @@ def test_answer_by_tapping_an_option(owner, database, ask):
 def test_answer_by_typing_from_the_goal_page(owner, database, ask):
     approval = ask("Which week?")
     response = owner.post(f"/approvals/{approval.id}/answer", {"typed": "Any", "back": "goal"}, follow_redirects=False)
-    assert response.headers["location"] == f"/goals/{approval.goal_id}"
+    assert response.headers["location"] == f"/goals/{approval.goal_id}/tasks"
     assert answer_of(database, approval) == "Any"
 
 
@@ -56,7 +56,7 @@ def test_own_words_are_tucked_away_until_needed(owner, ask):
 
 def test_requests_say_an_agent_wrote_them(owner, ask):
     approval = ask("Which week?")
-    for path in ("/", f"/goals/{approval.goal_id}"):
+    for path in ("/", f"/goals/{approval.goal_id}/tasks"):
         assert "<bdi>Muse</bdi> (agent) has a question" in owner.get(path).text
 
 

@@ -65,7 +65,7 @@ function addMessages(list, incoming) {
 }
 
 function keepDraft(field) {
-  const key = `draft:${location.pathname}`;
+  const key = `draft:${field.form.action}`;
   if (!field.value) field.value = sessionStorage.getItem(key) ?? "";
   field.addEventListener("input", () => sessionStorage.setItem(key, field.value));
   field.form.addEventListener("submit", () => sessionStorage.removeItem(key));

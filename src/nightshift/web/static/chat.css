@@ -346,6 +346,58 @@
   color: var(--done);
 }
 
+.working {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 44rem;
+  margin-inline: auto;
+  padding-bottom: 1rem;
+  color: var(--muted);
+  font-size: var(--caption);
+}
+
+.dots {
+  display: flex;
+  gap: 0.3rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: 14px;
+  background: var(--subtle);
+}
+
+.dots i {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 50%;
+  background: var(--who);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dots i {
+    animation: float 1.2s ease-in-out infinite;
+  }
+
+  .dots i:nth-child(2) {
+    animation-delay: 0.16s;
+  }
+
+  .dots i:nth-child(3) {
+    animation-delay: 0.32s;
+  }
+}
+
+@keyframes float {
+  0%, 60%, 100% {
+    opacity: 0.45;
+    transform: none;
+  }
+
+  30% {
+    opacity: 1;
+    transform: translateY(-0.3rem);
+  }
+}
+
 #chat-loop {
   width: 100%;
   max-width: 44rem;
@@ -394,15 +446,8 @@
   font-size: 0.75rem;
 }
 
-.composer .keys {
+.composer .hint:not(:has(*)) {
   display: none;
-}
-
-.keys kbd {
-  padding: 0.05rem 0.3rem;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  font: inherit;
 }
 
 @media (max-width: 55.99rem) {
@@ -434,17 +479,6 @@
   .app.in-chat {
     grid-template-rows: auto;
     height: auto;
-  }
-}
-
-@media (min-width: 40rem) and (scripting: enabled) and (hover: hover) {
-  .composer .hint {
-    grid-column: 1;
-  }
-
-  .composer .keys {
-    grid-column: 2;
-    display: block;
   }
 }
 

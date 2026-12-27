@@ -165,7 +165,13 @@ agent here. The two can overlap, and then they share one agent's tasks and one p
 ### One place for each thing
 
 An earlier version had a goal page, a room for the same goal and an inbox, and the same request appeared in all of them.
-Now a request is answered on Home or on the goal's Overview, and everything about a goal is under that goal.
+Now a request is answered on Home or on the goal's Tasks page, and everything about a goal is under that goal. A goal opens
+on its chat.
+
+The chat shows moving dots for an agent that's working (`waits.working`). The server can't see an agent think, so this is a
+guess from its calls: it called in the last 90 seconds, or in the last 5 minutes while holding a task here, and it hasn't
+gone back to waiting for news. The page sends back who it already shows, and the dots are only replaced when that changes,
+so the animation doesn't restart on every refresh.
 
 ### Settings
 

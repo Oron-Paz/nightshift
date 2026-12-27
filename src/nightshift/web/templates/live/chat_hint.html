@@ -1,10 +1,9 @@
 <p class="hint" id="message-hint" {% if oob %}hx-swap-oob="true"{% endif %}>
   {% if goal.status == "active" and has_members %}
   {% if listening %}{% for agent in listening %}{% if not loop.first %} and {% endif %}<bdi>{{ agent.name }}</bdi>{% endfor %} {{ "is" if listening | length == 1 else "are" }} listening and will see this within a minute.
-  {% elif woken %}{% for agent in woken %}{% if not loop.first %} and {% endif %}<bdi>{{ agent.name }}</bdi>{% endfor %} will be woken to read this.
-  {% else %}Agents read this at their next check-in, not right away.{% endif %}
+  {% elif woken %}{% for agent in woken %}{% if not loop.first %} and {% endif %}<bdi>{{ agent.name }}</bdi>{% endfor %} will be woken to read this.{% endif %}
   {% for agent in unreachable %} <a href="/agents/{{ agent.id }}/wake"><bdi>{{ agent.name }}</bdi> couldn't be woken</a>.{% endfor %}
-  {% elif goal.status == "active" %}No agents are on this goal yet. They'll read this once you <a href="/goals/{{ goal.id }}#members">add them</a>.
-  {% elif goal.status == "paused" %}This goal is paused. Agents won't act on this until you <a href="/goals/{{ goal.id }}">resume it</a>.
-  {% else %}This goal is {{ goal.status }}. Agents won't act on this unless you <a href="/goals/{{ goal.id }}">reopen it</a>.{% endif %}
+  {% elif goal.status == "active" %}No agents are on this goal yet. They'll read this once you <a href="/goals/{{ goal.id }}/tasks#members">add them</a>.
+  {% elif goal.status == "paused" %}This goal is paused. Agents won't act on this until you resume it.
+  {% else %}This goal is {{ goal.status }}. Agents won't act on this unless you reopen it.{% endif %}
 </p>

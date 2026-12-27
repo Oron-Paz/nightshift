@@ -28,9 +28,8 @@
   </div>
   <p class="goal-facts">{{ parts.status(goal) }}{% if goal.deadline %}<span>Due {{ parts.clock(goal.deadline) }}, {{ parts.ago(goal.deadline) }}</span>{% endif %}</p>
   <nav class="goal-tabs" aria-label="This goal">
-    {{ tab_link("overview", "Overview") }}
+    {{ tab_link("chat", "Chat") }}
     {{ tab_link("tasks", "Tasks", "/tasks") }}
-    {{ tab_link("chat", "Chat", "/chat") }}
     {{ tab_link("context", "Context", "/context") }}
   </nav>
 </header>

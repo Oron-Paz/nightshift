@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Form, Request, Response
@@ -9,12 +9,11 @@ from sqlalchemy.orm import Session
 from nightshift.context import AppContext
 from nightshift.errors import NightshiftError
 from nightshift.models import DecisionPolicy, DecisionStatus, Goal, GoalStatus, Task, TaskStatus
-from nightshift.services import agents, approvals, events, goals, notes, preferences, tasks
-from nightshift.web import deadline, progress
+from nightshift.services import agents, approvals, goals, notes, preferences, tasks
+from nightshift.web import deadline
 from nightshift.web.forms import FormText, Rejected, redirect, rejected
 from nightshift.web.templating import render_page
 
-Tab = Literal["overview", "tasks"]
 STATUS_NOTICES = {
     GoalStatus.ACTIVE: "Goal resumed. Agents can work on it again.",
     GoalStatus.PAUSED: "Goal paused. Agents can't change it until you resume.",
@@ -36,7 +35,6 @@ def goal_page(
     request: Request,
     session: Session,
     goal_id: UUID,
-    tab: Tab = "overview",
     *,
     live: bool = False,
     rejected: Rejected | None = None,
@@ -48,14 +46,13 @@ def goal_page(
     names = {agent.id: agent.name for agent in everyone}
     pending = approvals.list_pending(session, goal_id)
     decisions = approvals.list_decisions(session, goal_id)
-    recent = events.timeline(session, goal_id, limit=progress.EVENTS_SEARCHED)
     return render_page(
         request,
         session,
-        "goal_live.html" if live else f"goal_{tab}.html",
+        "goal_live.html" if live else "goal_tasks.html",
         now=now,
         status_code=rejected.status_code if rejected else 200,
-        tab=tab,
+        tab="tasks",
         goal=goal,
         names=names,
         members=members,
@@ -64,8 +61,6 @@ def goal_page(
         decisions_by_id={decision.id: decision for decision in decisions},
         resolved=[decision for decision in decisions if decision.status != DecisionStatus.PROPOSED][::-1],
         tasks=_group(tasks.list_for_goal(session, goal_id), now),
-        progress=progress.of_goal(session, goal, len(pending), now=now),
-        latest=progress.latest(recent, names),
         rejected=rejected,
         back="goal",
     )
@@ -144,20 +139,15 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
                 return form_page(request, session, {}, rejected=problem)
         return redirect(request, f"/goals/{goal.id}", "Goal created. Your agents will see it next time they check in.")
 
-    @router.get("/goals/{goal_id:uuid}")
-    def show_goal(request: Request, goal_id: UUID) -> Response:
-        with context.database.transaction() as session:
-            return goal_page(context, request, session, goal_id)
-
     @router.get("/goals/{goal_id:uuid}/live")
-    def refresh_goal(request: Request, goal_id: UUID, tab: Tab = "overview") -> Response:
+    def refresh_goal(request: Request, goal_id: UUID) -> Response:
         with context.database.transaction() as session:
-            return goal_page(context, request, session, goal_id, tab, live=True)
+            return goal_page(context, request, session, goal_id, live=True)
 
     @router.get("/goals/{goal_id:uuid}/tasks")
     def show_tasks(request: Request, goal_id: UUID) -> Response:
         with context.database.transaction() as session:
-            return goal_page(context, request, session, goal_id, "tasks")
+            return goal_page(context, request, session, goal_id)
 
     @router.get("/goals/{goal_id:uuid}/context")
     def show_goal_context(request: Request, goal_id: UUID) -> Response:
@@ -218,7 +208,7 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
             problem = rejected("goal", error, **typed, due=due, due_offset=due_offset, agent_ids=agent_ids or [])
             with context.database.transaction() as session:
                 return form_page(request, session, {}, goals.get(session, goal_id), problem)
-        return redirect(request, f"/goals/{goal_id}", "Changes saved.")
+        return redirect(request, f"/goals/{goal_id}/tasks", "Changes saved.")
 
     @router.post("/goals/{goal_id:uuid}/status")
     def set_goal_status(request: Request, goal_id: UUID, status: Annotated[GoalStatus, Form()]) -> Response:
@@ -234,7 +224,7 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
         except NightshiftError as error:
             with context.database.transaction() as session:
                 return goal_page(context, request, session, goal_id, rejected=rejected("members", error))
-        return redirect(request, f"/goals/{goal_id}", "Agent added.")
+        return redirect(request, f"/goals/{goal_id}/tasks", "Agent added.")
 
     @router.post("/goals/{goal_id:uuid}/members/{agent_id:uuid}/remove")
     def remove_member(request: Request, goal_id: UUID, agent_id: UUID) -> Response:
@@ -244,7 +234,7 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
         except NightshiftError as error:
             with context.database.transaction() as session:
                 return goal_page(context, request, session, goal_id, rejected=rejected("members", error))
-        return redirect(request, f"/goals/{goal_id}", "Agent removed. Any task it held is open again.")
+        return redirect(request, f"/goals/{goal_id}/tasks", "Agent removed. Any task it held is open again.")
 
     @router.post("/goals/{goal_id:uuid}/tasks")
     def add_task(request: Request, goal_id: UUID, title: FormText = "", details: FormText = "") -> Response:
@@ -254,7 +244,7 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
         except NightshiftError as error:
             problem = rejected("task", error, title=title, details=details)
             with context.database.transaction() as session:
-                return goal_page(context, request, session, goal_id, "tasks", rejected=problem)
+                return goal_page(context, request, session, goal_id, rejected=problem)
         return redirect(request, f"/goals/{goal_id}/tasks", "Task added.")
 
     @router.post("/goals/{goal_id:uuid}/tasks/{task_id:uuid}/cancel")
@@ -264,5 +254,5 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
                 tasks.cancel(session, task_id, now=context.now())
         except NightshiftError as error:
             with context.database.transaction() as session:
-                return goal_page(context, request, session, goal_id, "tasks", rejected=rejected("tasks", error))
+                return goal_page(context, request, session, goal_id, rejected=rejected("tasks", error))
         return redirect(request, f"/goals/{goal_id}/tasks", "Task cancelled.")

@@ -24,7 +24,7 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
             return home_page(context, request, session, rejected=problem)
 
     def finished(request: Request, approval: Approval, back: str, notice: str) -> Response:
-        return redirect(request, f"/goals/{approval.goal_id}" if back == "goal" else "/", notice)
+        return redirect(request, f"/goals/{approval.goal_id}/tasks" if back == "goal" else "/", notice)
 
     @router.post("/approvals/{approval_id:uuid}/decision")
     def resolve_decision(

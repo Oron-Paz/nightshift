@@ -238,10 +238,6 @@ progress::-moz-progress-bar {
   white-space: nowrap;
 }
 
-.where .goal-progress {
-  margin-top: 0.6rem;
-}
-
 .about {
   color: var(--muted);
 }
@@ -250,7 +246,6 @@ progress::-moz-progress-bar {
   margin-top: 0.4rem;
 }
 
-.about + .goal-columns,
 .about + .shelves,
 .about + .with-aside {
   margin-top: 1.75rem;
@@ -741,7 +736,7 @@ fieldset > .blank {
 }
 
 @media (min-width: 64rem) {
-  .goal-columns:not(.one) {
+  .goal-columns {
     grid-template-columns: minmax(0, 1fr) 18rem;
     gap: 3.5rem;
   }

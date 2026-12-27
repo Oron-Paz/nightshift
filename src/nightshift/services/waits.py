@@ -6,8 +6,8 @@ from sqlalchemy.orm import Session
 
 from nightshift import limits
 from nightshift.errors import NotFound
-from nightshift.models import ActorType, Agent, Event, EventType, Goal, GoalAgent, GoalStatus, Wait, WaitStatus
-from nightshift.services import wakeups
+from nightshift.models import ActorType, Agent, Event, EventType, Goal, GoalAgent, GoalStatus, Task, Wait, WaitStatus
+from nightshift.services import goals, tasks, wakeups
 
 WAKING = (EventType.UPDATE_POSTED, EventType.TASK_DONE, EventType.TASK_RELEASED)
 ALREADY_LISTENING = "You're already waiting for news in another chat or run. Stop here. That one will be told."
@@ -45,6 +45,29 @@ def cancel(session: Session, agent: Agent, wait_id: UUID, *, now: datetime) -> W
     if wait.status == WaitStatus.WORKING:
         wait.status, wait.finished_at = WaitStatus.CANCELLED, now
     return wait
+
+
+def working(session: Session, goal: Goal, *, now: datetime) -> list[Agent]:
+    """Members that called a moment ago and haven't gone back to waiting. With a task, they may be quiet for longer."""
+    if goal.status != GoalStatus.ACTIVE:
+        return []
+    listening = wakeups.listening(session, now=now)
+    held = select(Task).where(Task.goal_id == goal.id)
+    holders = {task.claimed_by for task in session.scalars(held) if tasks.is_held(task, now=now)}
+    return [
+        agent
+        for agent in goals.members(session, goal.id)
+        if agent.last_seen_at
+        and not agent.revoked_at
+        and agent.id not in listening
+        and now - agent.last_seen_at < (limits.WORKING_ON_TASK_FOR if agent.id in holders else limits.WORKING_FOR)
+        and not _gave_up_waiting(session, agent.id, since=agent.last_seen_at)
+    ]
+
+
+def _gave_up_waiting(session: Session, agent_id: UUID, *, since: datetime) -> bool:
+    ended = (Wait.status == WaitStatus.CANCELLED, Wait.finished_at >= since)
+    return session.scalar(select(Wait.id).where(Wait.agent_id == agent_id, *ended).limit(1)) is not None
 
 
 def _locked(session: Session, agent: Agent, wait_id: UUID) -> Wait:

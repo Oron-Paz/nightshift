@@ -10,7 +10,7 @@ from nightshift import waking
 from nightshift.context import AppContext
 from nightshift.errors import NightshiftError
 from nightshift.models import Event
-from nightshift.services import agents, approvals, events, goals, updates, wakeups
+from nightshift.services import agents, approvals, events, goals, updates, waits, wakeups
 from nightshift.web import timeline
 from nightshift.web.forms import FormText, Rejected, redirect, rejected
 from nightshift.web.templating import render_page
@@ -36,6 +36,7 @@ def chat_page(
     *,
     before: int | None = None,
     after: int | None = None,
+    shown_working: str = "",
     rejected: Rejected | None = None,
 ) -> Response:
     names = {agent.id: agent.name for agent in agents.list_all(session)}
@@ -43,6 +44,9 @@ def chat_page(
     members = [agent for agent in goals.members(session, goal_id) if not agent.revoked_at]
     bells = wakeups.by_agent(session)
     awake = wakeups.listening(session, now=context.now())
+    goal = goals.get(session, goal_id)
+    working = waits.working(session, goal, now=context.now())
+    working_key = ",".join(str(agent.id) for agent in working)
     return render_page(
         request,
         session,
@@ -50,7 +54,10 @@ def chat_page(
         now=context.now(),
         status_code=rejected.status_code if rejected else 200,
         tab="chat",
-        goal=goals.get(session, goal_id),
+        goal=goal,
+        working=working,
+        working_key=working_key,
+        working_changed=working_key != shown_working,
         has_members=bool(members),
         looping=wakeups.is_looping(session, goal_id, now=context.now()),
         woken=[agent for agent in members if agent.id in bells and not bells[agent.id].last_problem],
@@ -99,15 +106,16 @@ def _newer(fetch: Fetch, after: int) -> list[Event]:
 
 
 def add_routes(router: APIRouter, context: AppContext) -> None:
+    @router.get("/goals/{goal_id:uuid}")
     @router.get("/goals/{goal_id:uuid}/chat")
     def show_chat(request: Request, goal_id: UUID, before: int | None = None) -> Response:
         with context.database.transaction() as session:
             return chat_page(context, request, session, goal_id, before=before)
 
     @router.get("/goals/{goal_id:uuid}/chat/live")
-    def refresh_chat(request: Request, goal_id: UUID, after: int = 0) -> Response:
+    def refresh_chat(request: Request, goal_id: UUID, after: int = 0, working: str = "") -> Response:
         with context.database.transaction() as session:
-            return chat_page(context, request, session, goal_id, after=after)
+            return chat_page(context, request, session, goal_id, after=after, shown_working=working)
 
     @router.post("/goals/{goal_id:uuid}/chat")
     def post_message(request: Request, goal_id: UUID, background: BackgroundTasks, text: FormText = "") -> Response:
