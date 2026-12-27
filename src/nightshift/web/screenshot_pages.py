@@ -1,7 +1,8 @@
+from typing import Annotated
 from uuid import UUID
 
 import anyio
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Header, Request, Response
 from fastapi.responses import PlainTextResponse
 
 from nightshift.context import AppContext
@@ -11,19 +12,19 @@ from nightshift.services import activity
 
 UPLOAD_SECONDS = 30
 CARRY_ON = "Carry on with your work without the screenshot.\n"
-USED = f"This address has expired or was already used. {CARRY_ON}"
+USED = f"This key has expired or was already used. {CARRY_ON}"
 TOO_SLOW = f"The screenshot took too long. {CARRY_ON}"
 NOT_A_PICTURE = f"That isn't a whole PNG, JPEG or WebP picture of at most {MAX_SIDE} pixels a side. {CARRY_ON}"
-MOVED_ON = f"You've moved on since you asked for this address. {CARRY_ON}"
+MOVED_ON = f"You've moved on since you asked for this key. {CARRY_ON}"
 
 
 def create_upload_router(context: AppContext) -> APIRouter:
-    """The one address an agent can use without its token. The secret in it works once, for one line of one agent."""
+    """The one address an agent can use without its token. The key it asks for works once, for one line of one agent."""
     router = APIRouter(max_body_size=MAX_BYTES)
 
-    @router.post("/screenshots/{secret}")
-    async def upload_screenshot(request: Request, secret: str) -> Response:
-        upload = context.screenshots.redeem(secret, now=context.now())
+    @router.post("/screenshots")
+    async def upload_screenshot(request: Request, upload_key: Annotated[str, Header()] = "") -> Response:
+        upload = context.screenshots.redeem(upload_key, now=context.now())
         if upload is None:
             return PlainTextResponse(USED, status_code=404)
         try:

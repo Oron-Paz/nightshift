@@ -52,13 +52,15 @@ def muse(connect, team):
 
 def ask(muse, goal, doing="Comparing rooms") -> str:
     reply = muse.ok("show_progress", goal_id=goal, doing=doing, screenshot=True)
-    found = re.search(r"curl .*--data-binary @screenshot.png http://testserver(/screenshots/[\w-]{43})$", reply)
+    found = re.search(
+        r"curl .*-H 'Upload-Key: ([\w-]{43})' --data-binary @screenshot.png http://testserver/screenshots$", reply
+    )
     assert found, reply
     return found[1]
 
 
-def send(muse, address, data=None):
-    return muse.http.post(address, content=png() if data is None else data)
+def send(muse, key, data=None):
+    return muse.http.post("/screenshots", headers={"Upload-Key": key}, content=png() if data is None else data)
 
 
 def shown(owner, goal) -> str | None:
@@ -66,8 +68,8 @@ def shown(owner, goal) -> str | None:
     return found and found[1]
 
 
-def test_an_agent_that_does_not_ask_gets_no_address(muse, team):
-    assert "/screenshots/" not in muse.ok("show_progress", goal_id=team[2], doing="Comparing rooms")
+def test_an_agent_that_does_not_ask_gets_no_key(muse, team):
+    assert "/screenshots" not in muse.ok("show_progress", goal_id=team[2], doing="Comparing rooms")
 
 
 @pytest.mark.parametrize("kind", PICTURES)
@@ -87,11 +89,10 @@ def test_the_owner_sees_a_screenshot(owner, muse, team, kind):
     assert "default-src 'none'" in picture.headers["content-security-policy"]
 
 
-def test_an_address_works_once_and_cannot_be_read(owner, muse, team, new_browser):
-    address = ask(muse, team[2])
-    assert muse.http.get(address).status_code == 404
-    assert send(muse, address).status_code == 200
-    again = send(muse, address)
+def test_a_key_works_once(owner, muse, team, new_browser):
+    key = ask(muse, team[2])
+    assert send(muse, key).status_code == 200
+    again = send(muse, key)
     assert again.status_code == 404 and "already used" in again.text
     picture = shown(owner, team[2])
     assert picture
@@ -101,14 +102,14 @@ def test_an_address_works_once_and_cannot_be_read(owner, muse, team, new_browser
     assert outsider.get(picture, headers=token).status_code == 303
 
 
-def test_an_address_expires_and_is_replaced_by_the_next(owner, muse, team, clock):
+def test_a_key_expires_and_is_replaced_by_the_next(owner, muse, team, clock):
     first = ask(muse, team[2])
     clock.advance(seconds=1)
     second = ask(muse, team[2])
     assert send(muse, first).status_code == 404
     clock.advance(minutes=2)
     assert send(muse, second).status_code == 404
-    assert send(muse, "/screenshots/" + "x" * 43).status_code == 404
+    assert send(muse, "x" * 43).status_code == 404
     assert not shown(owner, team[2])
 
 

@@ -8,14 +8,14 @@ START_OF_FRAME = {*range(0xC0, 0xD0)} - {0xC4, 0xC8, 0xCC}
 def media_type(data: bytes) -> str | None:
     """The type of a still picture of a sensible size, judged by its content. Anything else is None."""
     try:
-        kind, width, height = _measure(data)
+        kind, width, height = measure(data)
     except (struct.error, IndexError):
         return None
     fits = min(width, height) >= SMALLEST_SIDE and width * height <= MOST_PIXELS
     return kind if fits else None
 
 
-def _measure(data: bytes) -> tuple[str | None, int, int]:
+def measure(data: bytes) -> tuple[str | None, int, int]:
     if data.startswith(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR") and b"acTL" not in data:
         return "image/png", *struct.unpack_from(">II", data, 16)
     if data.startswith((b"GIF87a", b"GIF89a")) and b"NETSCAPE2.0" not in data:

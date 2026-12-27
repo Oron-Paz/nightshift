@@ -20,7 +20,7 @@ PUBLIC = {
     ("POST", "/oauth/register"),
     ("POST", "/oauth/token"),
     ("POST", "/oauth/revoke"),
-    ("POST", "/screenshots/{secret}"),
+    ("POST", "/screenshots"),
 }
 MEGABYTE = 1024 * 1024
 OUTSIDE_LINK = {"target": "_blank", "rel": "noopener noreferrer nofollow"}

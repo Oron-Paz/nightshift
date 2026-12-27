@@ -276,8 +276,8 @@ def register(mcp: MCPServer, context: AppContext) -> None:
                 context.screenshots.forget(call.agent.id)
                 return shown
             secret = context.screenshots.expect(call.agent.id, goal, said_at=call.now)
-            address = f"{context.settings.public_url}/screenshots/{secret}"
-            return f"{shown}\n{SEND_SCREENSHOT}\ncurl -sS --max-time 20 --data-binary @screenshot.png {address}"
+            send = f"curl -sS --max-time 20 -H 'Upload-Key: {secret}' --data-binary @screenshot.png"
+            return f"{shown}\n{SEND_SCREENSHOT}\n{send} {context.settings.public_url}/screenshots"
 
     @tool(title="Finish task", annotations=WRITES)
     def finish_task(
