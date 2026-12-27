@@ -1,5 +1,6 @@
 from collections import Counter
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -8,10 +9,10 @@ from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
-from nightshift import limits
+from nightshift import limits, links
 from nightshift.clock import format_time
 from nightshift.models import GoalStatus
-from nightshift.services import agents, approvals, goals, preferences
+from nightshift.services import agents, approvals, goals, preferences, previews
 from nightshift.web import auth
 from nightshift.web.connecting import kind_named
 
@@ -43,6 +44,7 @@ templates.env.filters["utc"] = format_time
 templates.env.filters["utc_time"] = lambda value: value.astimezone(UTC).strftime("%H:%M UTC")
 templates.env.filters["utc_day"] = lambda value: value.astimezone(UTC).strftime("%A %-d %B")
 templates.env.filters["relative_to"] = relative_time
+templates.env.filters["pieces"] = links.pieces
 templates.env.globals["limits"] = limits
 
 
@@ -64,6 +66,7 @@ def render_page(
         "now": now,
         "waiting_count": waiting.total(),
         "sidebar_goals": [(goal, waiting[goal.id]) for goal in unfinished],
+        "cards_for": partial(previews.cards, session, now=now),
         "theme": preferences.get(session).theme,
         "brands": {agent.name: kind_named(agent.kind).brand for agent in agents.list_all(session)},
     }

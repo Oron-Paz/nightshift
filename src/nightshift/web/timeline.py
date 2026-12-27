@@ -95,6 +95,10 @@ class Entry:
         return not self.is_message and self.type != EventType.GOAL_STATUS_CHANGED
 
     @property
+    def linking_text(self) -> str:
+        return f"{self.subject}\n{self.body}" if self.is_request else self.body
+
+    @property
     def blocks(self) -> list[Block]:
         return blocks(self.body)
 

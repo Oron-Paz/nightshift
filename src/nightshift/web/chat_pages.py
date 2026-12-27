@@ -10,7 +10,7 @@ from nightshift import waking
 from nightshift.context import AppContext
 from nightshift.errors import NightshiftError
 from nightshift.models import Event
-from nightshift.services import agents, approvals, events, goals, updates, waits, wakeups
+from nightshift.services import agents, approvals, events, goals, previews, updates, waits, wakeups
 from nightshift.web import timeline
 from nightshift.web.forms import FormText, Rejected, redirect, rejected
 from nightshift.web.templating import render_page
@@ -116,6 +116,18 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
     def refresh_chat(request: Request, goal_id: UUID, after: int = 0, working: str = "") -> Response:
         with context.database.transaction() as session:
             return chat_page(context, request, session, goal_id, after=after, shown_working=working)
+
+    @router.get("/goals/{goal_id:uuid}/chat/links")
+    def refresh_links(request: Request, goal_id: UUID, event: int = 0) -> Response:
+        with context.database.transaction() as session:
+            entry = timeline.entries([events.get(session, goal_id, event)], {})[0]
+            return render_page(request, session, "live/link_cards.html", now=context.now(), entry=entry)
+
+    @router.get("/previews/{preview_id:uuid}/picture")
+    def show_picture(preview_id: UUID) -> Response:
+        with context.database.transaction() as session:
+            data, media_type = previews.picture(session, preview_id)
+        return Response(data, media_type=media_type, headers={"Cache-Control": "private, max-age=86400"})
 
     @router.post("/goals/{goal_id:uuid}/chat")
     def post_message(request: Request, goal_id: UUID, background: BackgroundTasks, text: FormText = "") -> Response:

@@ -36,10 +36,38 @@
 
 {% macro typed(form, name) %}{% if rejected and rejected.form == form %}{{ rejected.values.get(name, "") }}{% endif %}{% endmacro %}
 
+{% macro linked(text) %}{% for piece in text | pieces %}{% if piece.url %}<a class="outside" dir="ltr" href="{{ piece.url }}" target="_blank" rel="noopener noreferrer nofollow">{{ piece.text }}</a>{% else %}{{ piece }}{% endif %}{% endfor %}{% endmacro %}
+
+{% macro link_cards(text, refresh="") %}
+{% set cards = cards_for(text) %}
+{% if cards %}
+<ul class="link-cards{% if cards | selectattr("picture") | list %} with-pictures{% endif %}" aria-label="Links" aria-live="off" {% if refresh and cards | selectattr("is_loading") | list %}hx-get="{{ refresh }}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+  {% for card in cards %}
+  {% set site = card.link.host.removeprefix("www.") %}
+  <li>
+    <a class="link-card" href="{{ card.link.url }}" target="_blank" rel="noopener noreferrer nofollow">
+      <span class="link-picture" aria-hidden="true">{% if card.picture %}<img src="{{ card.picture }}" alt="" loading="lazy" decoding="async">{% else %}{{ site[0] }}{% endif %}</span>
+      <span class="link-words">
+        {% if card.title %}
+        <span class="link-title" dir="auto">{{ card.title }}</span>
+        {% if card.description %}<span class="link-about" dir="auto">{{ card.description }}</span>{% endif %}
+        {% else %}
+        <span class="link-title" dir="auto">{{ card.link.path or site }}</span>
+        <span class="link-about">{{ "Getting a preview" if card.is_loading else "No preview from this site" }}</span>
+        {% endif %}
+        <span class="link-site">{% if card.price %}<b>{{ card.price }}</b> {% endif %}{% if card.site %}<bdi>{{ card.site }}</bdi> {% endif %}<bdi>{{ site }}</bdi>{% if card.goes_to %} <span>Goes to <bdi>{{ card.goes_to }}</bdi></span>{% endif %}</span>
+      </span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endmacro %}
+
 {% macro said(who, text) %}
 <figure class="said">
   <figcaption><bdi>{{ who }}</bdi> (agent) wrote</figcaption>
-  <blockquote dir="auto">{{ text }}</blockquote>
+  <blockquote dir="auto">{{ linked(text) }}</blockquote>
 </figure>
 {% endmacro %}
 

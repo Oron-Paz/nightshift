@@ -4,15 +4,17 @@
 <blockquote dir="auto">
   {% for block in entry.blocks %}
   {% if block.kind == "ordered" %}
-  <ol>{% for number, item in block["items"] %}<li value="{{ number }}" dir="auto">{{ item }}</li>{% endfor %}</ol>
+  <ol>{% for number, item in block["items"] %}<li value="{{ number }}" dir="auto">{{ parts.linked(item) }}</li>{% endfor %}</ol>
   {% elif block.kind == "bulleted" %}
-  <ul>{% for _, item in block["items"] %}<li dir="auto">{{ item }}</li>{% endfor %}</ul>
+  <ul>{% for _, item in block["items"] %}<li dir="auto">{{ parts.linked(item) }}</li>{% endfor %}</ul>
   {% else %}
-  <p dir="auto">{{ block.text }}</p>
+  <p dir="auto">{{ parts.linked(block.text) }}</p>
   {% endif %}
   {% endfor %}
 </blockquote>
 {% endmacro %}
+
+{% macro cards(entry) %}{{ parts.link_cards(entry.linking_text, "/goals/" ~ entry.goal_id ~ "/chat/links?event=" ~ entry.id) }}{% endmacro %}
 
 {% macro request_state(entry, oob=false) %}
 {% set approval = waiting.get(entry.request) %}
@@ -34,11 +36,12 @@
   <div class="words{{ " is-request" if entry.is_request }}">
     {% if entry.is_request %}
     <p class="lead">{{ entry.before }}</p>
-    <blockquote dir="auto"><strong>{{ entry.subject }}</strong></blockquote>
+    <blockquote dir="auto"><strong>{{ parts.linked(entry.subject) }}</strong></blockquote>
     {% elif not entry.is_plain %}
     <p class="lead">{% if entry.is_result %}{{ parts.icon("done") }}{% endif %}<span>{{ "about" if entry.is_update else entry.before }}{% if entry.subject %} <q dir="auto">{{ entry.subject }}</q>{% endif %}</span></p>
     {% endif %}
     {% if entry.body %}{{ words(entry) }}{% endif %}
+    {{ cards(entry) }}
     {% if entry.is_request %}{{ request_state(entry) }}{% endif %}
   </div>
 </li>

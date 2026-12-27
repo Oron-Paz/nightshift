@@ -15,7 +15,7 @@ from nightshift.models import (
     DecisionStatus,
     EventType,
 )
-from nightshift.services import access, events, preferences, validation
+from nightshift.services import access, events, preferences, previews, validation
 
 
 def propose_decision(
@@ -36,6 +36,7 @@ def propose_decision(
     session.flush()
     payload = {"decision_id": str(decision.id), "summary": decision.summary, "rationale": decision.rationale}
     events.record(session, goal_id, EventType.DECISION_PROPOSED, payload, now=now, agent=agent)
+    previews.ask(session, f"{decision.summary}\n{decision.rationale}", now=now)
     if automatic:
         decision.status = DecisionStatus.APPROVED
         decision.resolved_at = now
