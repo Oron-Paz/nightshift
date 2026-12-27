@@ -307,6 +307,7 @@ more into an absence, and Home recaps what happened in it from the events.
 
 - **Only the owner's own actions count as a visit**: opening a page or sending a form. Pages that refresh themselves send
   `HX-Request` and aren't counted, so a tab left open all night doesn't hide the night.
+- **It leaves out what agents asked for**, because the heading above it counts that and the requests are right below.
 - **An open Home tab asks again when it's hidden or shown** (`/recap`). Both mean the owner is there.
 - **The absence is fixed when they return.** Opening a goal first doesn't lose the recap: it waits for Home.
 - **It stays 10 minutes from when Home first shows it**, so following a link and coming back doesn't lose it. After that,

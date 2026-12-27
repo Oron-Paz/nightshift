@@ -50,7 +50,9 @@ figure + .link-cards,
   overflow: hidden;
   background: var(--selected);
   color: var(--muted);
-  font: 400 1.5rem / 1 var(--serif);
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1;
   text-transform: uppercase;
 }
 

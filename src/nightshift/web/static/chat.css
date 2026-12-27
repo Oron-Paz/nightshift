@@ -115,7 +115,6 @@
 .routine time {
   flex: none;
   font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -238,7 +237,6 @@
 .byline time {
   flex: none;
   font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
 }
 
 .words > * + * {

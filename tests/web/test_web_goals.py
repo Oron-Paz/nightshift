@@ -35,7 +35,7 @@ def test_home_shows_progress_and_what_is_missing(owner, database, clock, make_ag
     page = owner.get("/").text
     assert "You have no agents" not in page
     assert "1 of 2 tasks done" in text_of(page)
-    assert "Muse (agent) finished Find lodging Plan a trip , just now" in text_of(page)
+    assert "Muse (agent) finished Find lodging Plan a trip just now" in text_of(page)
     assert "Found it." not in page
     assert "1 task is ready for the next agent that checks in." in text_of(page)
     assert "Result from Muse (agent)" in text_of(owner.get(f"/goals/{goal.id}/tasks").text)
@@ -156,7 +156,7 @@ def test_live_refresh_swaps_only_what_changes(owner, make_agent, make_goal):
     goal = make_goal(make_agent("Muse")[0])
     always = {"waiting-count", "side-goals"}
     for path, sections in (
-        ("/live", {"announcer", "requests", "goal-list", "latest"}),
+        ("/live", {"announcer", "requests-title", "requests", "goal-list", "latest"}),
         (f"/goals/{goal.id}/live", {"announcer", "requests", "tasks", "decisions"}),
     ):
         live = owner.get(path).text

@@ -124,12 +124,21 @@ def test_several_things_become_few_lines(owner, database, clock, team, make_goal
         finish(f"Task {number}")
     with database.transaction() as session:
         approvals.propose_decision(session, muse, free.id, "Use five papers", "Short.", now=clock())
-        questions = [approvals.ask_owner(session, muse, goal.id, f"Question {n}", now=clock()) for n in range(2)]
+        approvals.ask_owner(session, muse, goal.id, "Which week?", now=clock())
     clock.advance(hours=5)
     recap = owner.get("/").text.split(HEADING)[1].split("</section>")[0]
     assert "finished 7 tasks" in recap
     assert 'decided on <q dir="auto">Use five papers</q>' in recap
-    assert "</span> needs 2 answers from you" in recap
-    assert recap.count("<li>") == 3
-    owner.post(f"/approvals/{questions[0].id}/answer", {"typed": "Yes"})
-    assert "needs your answer: " in owner.get("/").text
+    assert "Which week?" not in recap
+    assert recap.count("<li>") == 2
+
+
+def test_questions_alone_are_not_a_recap(owner, database, clock, team):
+    muse, goal = team
+    owner.get("/")
+    clock.advance(hours=5)
+    with database.transaction() as session:
+        approvals.ask_owner(session, muse, goal.id, "Which week?", now=clock())
+    clock.advance(hours=5)
+    page = owner.get("/").text
+    assert HEADING not in page and "1 thing needs your answer" in page
