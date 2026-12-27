@@ -130,6 +130,10 @@ figure + .link-cards,
 }
 
 @media (max-width: 39.99rem) {
+  .pick .link-picture:not(:has(img)) {
+    display: none;
+  }
+
   .with-pictures .link-card {
     grid-template-columns: 6.5rem minmax(0, 1fr);
   }

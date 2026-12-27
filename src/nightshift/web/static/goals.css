@@ -889,6 +889,10 @@ fieldset > .blank {
   .choices.themes {
     grid-template-columns: repeat(3, 1fr);
   }
+
+  .choices.kinds-to-pick {
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  }
 }
 
 @media (min-width: 64rem) {
