@@ -455,6 +455,31 @@
   }
 }
 
+.screenshot {
+  grid-area: 2 / 2 / auto / -1;
+}
+
+.screenshot:not(:has(img)) {
+  display: none;
+}
+
+.screenshot a {
+  display: block;
+  margin: 0.625rem 0 0.25rem;
+}
+
+.screenshot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 14rem;
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  background: var(--subtle);
+  object-fit: cover;
+  object-position: top;
+}
+
 #chat-loop {
   width: 100%;
   max-width: 44rem;

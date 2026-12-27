@@ -17,6 +17,7 @@ from nightshift.mcp_server.server import create_mcp_server
 from nightshift.oauth.routes import create_router as create_oauth_router
 from nightshift.web.auth import LoginRequired
 from nightshift.web.routes import create_router as create_web_router
+from nightshift.web.screenshot_pages import create_upload_router
 from nightshift.web.security import SecurityHeaders
 from nightshift.web.templating import HERE as WEB_DIR
 
@@ -61,6 +62,7 @@ def create_app(settings: Settings, *, clock: Clock = system_clock) -> FastAPI:
     app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
     app.include_router(create_web_router(context))
     app.include_router(create_oauth_router(context))
+    app.include_router(create_upload_router(context))
     app.mount("/", mcp_app)
     return app
 

@@ -181,6 +181,14 @@ task and how long ago it was said. Home and the task show the line too.
 - **It goes away** when the agent finishes or gives up a task, stops holding the task it named, starts to wait for news, or
   says nothing new for 5 minutes. A line newer than the agent's last wait means it's working, even if another chat of the
   same agent is still waiting.
+- **A screenshot is optional.** With `screenshot`, the reply holds an address where the agent can send one picture with
+  `curl`, because a picture in a tool call would cost an agent far too many tokens. The address works once, for 2 minutes,
+  for that agent, goal and line. It can't read anything back. It counts as used as soon as someone tries it, so an address
+  in a log is worthless. `screenshots.py` accepts a PNG, JPEG or WebP by its content, up to 2 MB and 5,000 pixels a side,
+  and ignores the type the agent claims. It keeps the latest one for each agent in memory only, so none reaches the disk
+  or a backup. The picture goes when its line does, and is dropped from memory the next time a screenshot is looked up,
+  sent or asked for after 5 minutes. Only the owner can see it, and the card shows the time it arrived. Whether an agent's
+  sandbox may reach the address is up to its product. If it can't, only the picture is missing.
 - **It's a report, not a view.** No agent product lets another site show its browser, so the page never says "Live". The
   text is the agent's, and is marked that way.
 - **The link opens the site in the owner's own browser.** NightShift never loads it. The address is rebuilt from its parts,

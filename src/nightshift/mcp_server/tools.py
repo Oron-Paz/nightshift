@@ -14,11 +14,16 @@ from nightshift.errors import Invalid
 from nightshift.mcp_server.calls import Calls
 from nightshift.models import Agent, DecisionStatus, NoteKind, Task
 from nightshift.quoting import UNTRUSTED_NOTICE, quote, quote_owner
+from nightshift.screenshots import MAX_BYTES
 from nightshift.services import activity, approvals, notes, tasks, updates
 
 READS = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
 WRITES = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False)
 REPLACES = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
+SEND_SCREENSHOT = (
+    "To add your screenshot, run this with your file's name. It works once, within 2 minutes, for a PNG, JPEG or WebP "
+    f"of up to {MAX_BYTES // 1024 // 1024} MB. Leave it out if it shows anything private, and if it fails, carry on."
+)
 
 
 def _described(description: str, **schema: Any) -> Any:
@@ -250,6 +255,10 @@ def register(mcp: MCPServer, context: AppContext) -> None:
             ),
         ] = None,
         task_id: Annotated[str | None, _described("Optional. The task you hold that this is for.")] = None,
+        screenshot: Annotated[
+            bool,
+            _described("Optional. true if you have a picture of the page in a file. The reply says how to send it."),
+        ] = False,
     ) -> str:
         """Show the owner what you're doing right now, while you do it.
 
@@ -261,7 +270,13 @@ def register(mcp: MCPServer, context: AppContext) -> None:
         with calls.begin() as call:
             goal, task = _goal_id(goal_id), _task_id(task_id) if task_id else None
             activity.show(call.session, call.agent, goal, doing, page=page, task_id=task, now=call.now)
-            return "The owner can see it now. Carry on, and call this again when you move to the next step."
+            shown = "The owner can see it now. Carry on, and call this again when you move to the next step."
+            if not screenshot:
+                context.screenshots.forget(call.agent.id)
+                return shown
+            secret = context.screenshots.expect(call.agent.id, goal, said_at=call.now)
+            address = f"{context.settings.public_url}/screenshots/{secret}"
+            return f"{shown}\n{SEND_SCREENSHOT}\ncurl -sS --max-time 20 --data-binary @screenshot.png {address}"
 
     @tool(title="Finish task", annotations=WRITES)
     def finish_task(
