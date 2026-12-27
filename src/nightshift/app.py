@@ -1,5 +1,6 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from threading import Event, Thread
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
@@ -9,6 +10,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from sqlalchemy import text
 from starlette.middleware.sessions import SessionMiddleware
 
+from nightshift import previewing
 from nightshift.clock import Clock, system_clock
 from nightshift.config import Settings
 from nightshift.context import AppContext
@@ -32,8 +34,11 @@ def create_app(settings: Settings, *, clock: Clock = system_clock) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        stop = Event()
+        Thread(target=previewing.run, args=(context, stop), daemon=True).start()
         async with mcp.session_manager.run():
             yield
+        stop.set()
         context.database.dispose()
 
     app = FastAPI(title="NightShift", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)

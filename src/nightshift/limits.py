@@ -35,6 +35,15 @@ LOOP_MESSAGES = 10
 LOOP_WINDOW = timedelta(hours=6)
 WAKE_GAP = timedelta(seconds=10)
 LISTENING_FOR = timedelta(minutes=2)
+LINKS_PER_TEXT = 4
+PREVIEW_URL = 1000
+PREVIEW_TITLE = 160
+PREVIEW_DESCRIPTION = 240
+PREVIEWS_AT_ONCE = 4
+PREVIEWS_KEPT = 300
+PREVIEWS_PER_WINDOW = 100
+PREVIEW_WINDOW = timedelta(hours=1)
+PREVIEW_LASTS = timedelta(days=1)
 WORKING_FOR = timedelta(seconds=90)
 WORKING_ON_TASK_FOR = timedelta(minutes=5)
 LONGEST_WAIT = timedelta(days=6)

@@ -10,7 +10,7 @@ from nightshift.clock import format_time
 from nightshift.errors import Conflict, Invalid, NotFound
 from nightshift.models import Agent, EventType, Task, TaskStatus
 from nightshift.quoting import UNTRUSTED_NOTICE, quote, quote_owner
-from nightshift.services import access, events, preferences, validation
+from nightshift.services import access, events, preferences, previews, validation
 
 OPEN_TASKS_IN_ERRORS = 5
 TITLE_CHARS_IN_ERRORS = 80
@@ -108,6 +108,7 @@ def finish(
     task.lease_expires_at = None
     event = EventType.TASK_DONE if outcome == "done" else EventType.TASK_RELEASED
     events.record(session, task.goal_id, event, _payload(task, result=result), now=now, agent=agent)
+    previews.ask(session, result, now=now)
     return task
 
 

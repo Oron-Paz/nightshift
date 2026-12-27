@@ -85,7 +85,9 @@ def test_agent_text_is_escaped_everywhere(owner, database, clock):
         assert "script&gt;alert(1)&lt;/script&gt;" in page, path
         assert "<script>alert" not in page, path
         assert "<img src=x" not in page, path
-        assert 'href="https://evil' not in page, path
+        for link in re.findall(r"<a [^>]*evil[^>]*>", page):
+            assert 'href="https://evil.example"' in link
+            assert 'target="_blank" rel="noopener noreferrer nofollow"' in link
         assert not re.search(r"""\s(style|on\w+)=["']""", page), path
         for script in re.findall(r"<script[^>]*>", page):
             assert 'src="/static/' in script

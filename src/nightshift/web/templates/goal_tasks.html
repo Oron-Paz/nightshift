@@ -28,8 +28,8 @@
     <section class="brief" aria-labelledby="brief-title">
       <div class="page-head"><h2 id="brief-title">What you asked for</h2><a href="/goals/{{ goal.id }}/edit">Edit</a></div>
       <dl>
-        <dt>Done means</dt><dd dir="auto">{{ goal.definition_of_done }}</dd>
-        <dt>Constraints</dt><dd dir="auto">{{ goal.constraints or "None" }}</dd>
+        <dt>Done means</dt><dd dir="auto">{{ parts.linked(goal.definition_of_done) }}</dd>
+        <dt>Constraints</dt><dd dir="auto">{{ parts.linked(goal.constraints or "None") }}</dd>
         <dt>Decisions</dt><dd>{{ "Approved automatically" if goal.decision_policy == "auto" else "You approve each one" }}</dd>
       </dl>
     </section>

@@ -60,6 +60,7 @@ function addMessages(list, incoming) {
   const wasReading = scroller.scrollTop < -NEAR_BOTTOM;
   showLocalTimes(incoming);
   list.append(...messages);
+  messages.forEach((message) => htmx.process(message));
   separateDays(list);
   if (wasReading) scroller.scrollTop -= scroller.scrollHeight - height;
 }
@@ -140,6 +141,27 @@ document.addEventListener("htmx:oobBeforeSwap", (event) => {
   }
   keepOpen(target, fragment);
   showLocalTimes(fragment);
+});
+
+let heightBefore = 0;
+
+function movesReading(cards) {
+  const scroller = document.querySelector(".chat-scroll");
+  if (!scroller || scroller.scrollTop >= -NEAR_BOTTOM) return null;
+  return cards.getBoundingClientRect().bottom > scroller.getBoundingClientRect().top ? scroller : null;
+}
+
+document.addEventListener("htmx:beforeSwap", (event) => {
+  const { target } = event.detail;
+  if (!target.matches(".link-cards")) return;
+  if (target.contains(document.activeElement)) event.detail.shouldSwap = false;
+  heightBefore = movesReading(target)?.scrollHeight ?? 0;
+});
+
+document.addEventListener("htmx:afterSwap", () => {
+  const scroller = document.querySelector(".chat-scroll");
+  if (heightBefore) scroller.scrollTop -= scroller.scrollHeight - heightBefore;
+  heightBefore = 0;
 });
 
 document.addEventListener("htmx:load", (event) => {

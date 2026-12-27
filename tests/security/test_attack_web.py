@@ -22,6 +22,7 @@ PUBLIC = {
     ("POST", "/oauth/revoke"),
 }
 MEGABYTE = 1024 * 1024
+OUTSIDE_LINK = {"target": "_blank", "rel": "noopener noreferrer nofollow"}
 XSS = [
     "<script>alert(1)</script>",
     '"><img src=https://evil.example/x onerror=alert(1)>',
@@ -92,6 +93,8 @@ class Markup(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         self.tags.append(tag)
+        if tag == "a" and OUTSIDE_LINK.items() <= dict(attrs).items():
+            attrs = [(name, value) for name, value in attrs if name != "href" or not re.match("https?://", value or "")]
         for name, value in attrs:
             is_link = name in ("src", "href", "action", "formaction", "hx-get", "hx-post", "data", "srcdoc")
             if name.startswith(("on", "hx-on")) or (is_link and not re.match(r"[/#](?!/)", value or "")):

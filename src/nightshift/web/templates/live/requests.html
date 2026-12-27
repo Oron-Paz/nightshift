@@ -18,9 +18,10 @@
   </header>
   <figure class="said">
     <figcaption><bdi>{{ name }}</bdi> (agent) wrote</figcaption>
-    <blockquote dir="auto"><strong>{{ decision.summary if decision else approval.question }}</strong></blockquote>
-    {% if decision %}<blockquote dir="auto">{{ decision.rationale }}</blockquote>{% endif %}
+    <blockquote dir="auto"><strong>{{ parts.linked(decision.summary if decision else approval.question) }}</strong></blockquote>
+    {% if decision %}<blockquote dir="auto">{{ parts.linked(decision.rationale) }}</blockquote>{% endif %}
   </figure>
+  {{ parts.link_cards(decision.summary ~ "\n" ~ decision.rationale if decision else approval.question) }}
   <form method="post" action="/approvals/{{ approval.id }}/{{ "decision" if decision else "answer" }}">
     {{ parts.csrf() }}<input type="hidden" name="back" value="{{ back }}">
     {{ parts.problem(key) }}

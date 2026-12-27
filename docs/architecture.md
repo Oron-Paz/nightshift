@@ -175,6 +175,49 @@ guess from its calls: it called in the last 90 seconds, or in the last 5 minutes
 gone back to waiting for news. The page sends back who it already shows, and the dots are only replaced when that changes,
 so the animation doesn't restart on every refresh.
 
+### Links and their previews
+
+Web addresses in messages, results, requests and notes are links. A link's text is the address itself, never a label, so an
+agent can't show one site and open another (`links.py`):
+
+- Only `http` and `https`, always in a new tab, with `noopener noreferrer nofollow`.
+- An address with a user name in it, such as `https://booking.com@evil.example`, stays plain text.
+- A name in other letters is shown in its real form, starting with `xn--`. A link ends at the first invisible character.
+
+Below the text there's a card for each link, up to 4. A card shows what the page says about itself in Open Graph tags,
+Twitter tags or JSON-LD: a picture, title, description and price. Those words are the site's own claims:
+
+- **The address is always on the card, in full.** The site's own name appears only when it matches the address, and a link
+  that ends up on another site says so.
+- **A price needs an amount and a currency, and a page that sells one thing.** It disappears when the preview is a day old.
+- **A refusal gets a plain card** with the address and a readable path. An error, a robot check, a login page or a page that
+  sends the reader up a level isn't shown as the page. NightShift says it's a preview tool and never tries to get
+  around a refusal. Many travel sites refuse.
+
+**Fetching happens in one background thread** (`previewing.py`), never while a page is being built. A row in `link_previews`
+is both the queue and the result, so a restart loses nothing. Links are queued when they're posted. They're also queued
+when the owner opens a page that shows a link whose preview is missing or older than a day. The card in the chat asks for
+itself again every 3 seconds until its preview is done.
+
+An agent chooses the address, so the fetch is treated as hostile:
+
+- It uses `outbound.py`: HTTPS on port 443, public IPv4 only, and a connection to the exact address that was checked. Each of
+  at most 3 redirects is checked again, and so is the picture's address.
+- 10 seconds and 1 MB for a page, 10 seconds and 1.5 MB for a picture, 4 at once, 100 an hour. The newest 300 are kept.
+- `webpage.py` looks only for the few tags it needs, and cuts each one short before parsing, so a hostile page can't keep the
+  parser busy.
+- `pictures.py` decides what a picture is from its content. PNG, JPEG, WebP and GIF are allowed. SVG, moving pictures, tiny
+  ones and ones too large to unpack safely aren't. The browser gets them from this server, only when the owner is
+  logged in, so the content security policy still blocks every other site.
+- Nothing from a site goes to agents. The preview is used only by `web/`, so a page can't use it to instruct them.
+
+**What a preview reveals.** The site sees the server's IP address, the time, and the full address of the link, as if someone
+had opened it. The request has no cookies, no referrer and a general name (`LinkPreview`). It says nothing about the owner,
+the goal or NightShift. A link that works only once, such as a sign-in link, may be used up by the preview. **Show link
+previews** in Settings turns all of this off and deletes what was stored.
+
+Addresses can contain secrets, so `outbound.py` stops the HTTP library from logging them.
+
 ### Settings
 
 `preferences` holds one row, or none until the owner first saves it. `services/preferences.py` has the defaults. Only

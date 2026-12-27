@@ -281,6 +281,25 @@ class Preferences(Base):
     tasks_per_agent: Mapped[int]
     agents_write_guides: Mapped[bool]
     agent_wakes_per_day: Mapped[int]
+    show_link_previews: Mapped[bool]
+
+
+class LinkPreview(Base):
+    """What a linked page says about itself. The text and picture come from that site, and only the owner sees them."""
+
+    __tablename__ = "link_previews"
+
+    url: Mapped[str] = mapped_column(unique=True)
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    asked_at: Mapped[datetime]
+    fetched_at: Mapped[datetime | None]
+    title: Mapped[str]
+    description: Mapped[str]
+    price: Mapped[str]
+    site: Mapped[str]
+    landed_on: Mapped[str]
+    picture: Mapped[bytes | None] = mapped_column(deferred=True)
+    picture_type: Mapped[str | None]
 
 
 class IdempotencyRecord(Base):
