@@ -1,18 +1,26 @@
 {% import "parts.html" as parts with context %}
 <div id="recap" hx-get="/recap" hx-trigger="visibilitychange from:document" hx-swap="outerHTML">
 {% if recap %}
-<section class="recap" aria-labelledby="recap-title">
-  <h2 class="recap-lead" id="recap-title">While you were away</h2><span aria-hidden="true">,</span>
-  {#- -#}
+<section class="recap latest" aria-labelledby="recap-title">
+  <div class="page-head">
+    <h2 id="recap-title">While you were away</h2>
+    <form method="post" action="/recap/dismiss">{{ parts.csrf() }}<button class="quiet">Dismiss</button></form>
+  </div>
   <ol>
-    {%- for line in recap.lines %}
-    <li><a href="{{ line.link }}"><span class="what"><bdi class="actor">{{ line.actor }}</bdi><span class="visually-hidden"> (agent)</span>
-      {% if line.kind == "finished" %}finished {% if line.count > 1 %}{{ line.count }} tasks{% else %}<q dir="auto">{{ line.subject }}</q>{% endif %}
-      {%- else %}decided {% if line.count > 1 %}{{ line.count }} things{% else %}on <q dir="auto">{{ line.subject }}</q>{% endif %}{% endif %}</span> for <bdi>{{ goal_titles[line.goal_id] }}</bdi>.</a></li>
-    {%- endfor %}
-    {% if recap.hidden %}<li>And {{ recap.hidden }} more, under your goals.</li>{% endif %}
+    {% for line in recap.lines %}
+    <li>
+      {{ parts.avatar(line.actor) }}
+      <a href="{{ line.link }}">
+        <span class="what"><bdi class="actor">{{ line.actor }}</bdi><span class="visually-hidden"> (agent)</span>
+          {% if line.kind == "finished" %}finished {% if line.count > 1 %}{{ line.count }} tasks{% else %}<q dir="auto">{{ line.subject }}</q>{% endif %}
+          {% else %}decided {% if line.count > 1 %}{{ line.count }} things{% else %}on <q dir="auto">{{ line.subject }}</q>{% endif %}{% endif %}
+        </span>
+        <span class="meta" dir="auto">{{ goal_titles[line.goal_id] }}</span>
+      </a>
+    </li>
+    {% endfor %}
+    {% if recap.hidden %}<li class="meta">And {{ recap.hidden }} more, under your goals.</li>{% endif %}
   </ol>
-  <form method="post" action="/recap/dismiss">{{ parts.csrf() }}<button class="quiet">Dismiss</button></form>
 </section>
 {% endif %}
 </div>

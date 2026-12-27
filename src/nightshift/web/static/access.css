@@ -345,7 +345,7 @@
 .token-once .copyable:not(.copyable + .copyable) button,
 .connection .copyable button {
   border-color: transparent;
-  background: var(--action);
+  background: var(--action-fill);
   color: var(--on-action);
 }
 
@@ -455,9 +455,7 @@
   margin-top: 1.25rem;
 }
 
-.login .logo {
-  width: 3rem;
-  height: 3rem;
+.login img {
   display: block;
 }
 

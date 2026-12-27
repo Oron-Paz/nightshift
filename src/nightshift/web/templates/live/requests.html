@@ -18,10 +18,11 @@
     {% if has_pictures %}<span class="link-picture" aria-hidden="true">{% if card and card.picture %}<img src="{{ card.picture }}" alt="" loading="lazy" decoding="async">{% else %}{{ choice.name[0] }}{% endif %}</span>{% endif %}
     <div class="pick-words">
       <h4 id="pick-{{ approval.id }}-{{ loop.index0 }}" dir="auto">{{ choice.name }}</h4>
-      <div class="pick-facts"><p dir="auto">{{ choice.fact }}</p>{% if choice.recommended %}<p class="pick-tag">Recommended</p>{% endif %}</div>
+      {% if choice.recommended %}<p class="pick-tag">Recommended</p>{% endif %}
       <p class="pick-why" dir="auto">{{ choice.why }}</p>
       {% if choice.link %}<a href="{{ choice.link }}" target="_blank" rel="noopener noreferrer nofollow">{{ choice.link | host }}<span class="visually-hidden">, opens in a new tab</span></a>{% endif %}
     </div>
+    <p class="pick-fact" dir="auto">{{ choice.fact }}</p>
     <button {% if choice.recommended %}class="primary"{% endif %} name="pick" value="{{ loop.index0 }}" aria-describedby="pick-{{ approval.id }}-{{ loop.index0 }}">Pick this</button>
   </div>
   {% endfor %}
@@ -33,8 +34,10 @@
 <article class="request" id="request-{{ approval.id }}">
   <header>
     {{ parts.avatar(name) }}
-    <h3><bdi>{{ name }}</bdi> (agent) {% if decision and decision.choices %}wants you to pick one{% elif decision %}wants your approval{% else %}has a question{% endif %}</h3>
-    <p class="meta">{% if goal_titles %}<a href="/goals/{{ approval.goal_id }}"><bdi>{{ goal_titles[approval.goal_id] }}</bdi></a>, {% endif %}{{ parts.ago(approval.created_at) }}</p>
+    <div class="from">
+      <h3><bdi>{{ name }}</bdi> (agent) {% if decision and decision.choices %}wants you to pick one{% elif decision %}wants your approval{% else %}has a question{% endif %}</h3>
+      <p class="meta">{% if goal_titles %}<a href="/goals/{{ approval.goal_id }}"><bdi>{{ goal_titles[approval.goal_id] }}</bdi></a>, {% endif %}{{ parts.ago(approval.created_at) }}</p>
+    </div>
   </header>
   <figure class="said">
     <figcaption><bdi>{{ name }}</bdi> (agent) wrote</figcaption>
@@ -60,17 +63,19 @@
     </details>
     {% elif decision %}
     <div class="verdict">
-      <button class="primary" name="verdict" value="approve">Approve</button>
-      <button name="verdict" value="reject">Reject</button>
       <details class="more" id="own-{{ approval.id }}" {% if refused %}open{% endif %}>
         <summary>Add a note</summary>
         <label for="note-{{ approval.id }}">Note for the agents, sent with your decision</label>
         <textarea id="note-{{ approval.id }}" name="note" rows="2" maxlength="{{ limits.ANSWER }}" {{ parts.describe(key) }}>
 {{ parts.typed(key, "note") }}</textarea>
       </details>
+      <div class="rail">
+        <button name="verdict" value="reject">Reject</button>
+        <button class="primary" name="verdict" value="approve">Approve</button>
+      </div>
     </div>
     {% elif approval.options %}
-    <fieldset>
+    <fieldset class="rail">
       <legend>Pick an answer to send it</legend>
       <div class="options">{% for option in approval.options %}<button name="choice" value="{{ option }}" dir="auto">{{ option }}</button>{% endfor %}</div>
     </fieldset>
@@ -86,7 +91,8 @@
 {% endmacro %}
 <section id="requests" class="requests" aria-labelledby="requests-title" {% if oob %}hx-swap-oob="true"{% endif %}>
   {% set shown = pending | map(attribute="id") | map("string") | list %}
-  {% if back != "home" and pending %}<h2 id="requests-title">Needs your answer</h2>{% endif %}
+  {% if back == "home" %}<h1 id="requests-title">{% if pending %}{{ pending | length }} {{ "thing needs" if pending | length == 1 else "things need" }} your answer{% else %}Nothing needs you right now{% endif %}</h1>
+  {% elif pending %}<h2 id="requests-title">Needs your answer</h2>{% endif %}
   {% if rejected and rejected.form not in shown and rejected.form not in ("members", "task", "tasks") %}{{ parts.problem(rejected.form) }}{% endif %}
   {% for approval in pending %}
   {{ card(approval, names[approval.requested_by], decisions_by_id.get(approval.decision_id)) }}

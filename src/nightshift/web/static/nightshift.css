@@ -357,11 +357,10 @@ button,
   justify-content: center;
   gap: 0.4rem;
   min-height: var(--control);
-  padding: 0.25rem 0.75rem;
-  border: 1px solid var(--field-line);
-  border-radius: var(--round-small);
-  background: var(--page);
-  box-shadow: var(--lift);
+  padding: 0.25rem 0.95rem;
+  border: 1px solid transparent;
+  border-radius: var(--round);
+  background: var(--selected);
   color: var(--ink);
   font: inherit;
   font-weight: 500;
@@ -404,7 +403,7 @@ button:active,
   button:hover,
   .button:hover,
   .actions summary:hover {
-    background: var(--hover);
+    background: var(--field-line);
   }
 
   .primary:hover {

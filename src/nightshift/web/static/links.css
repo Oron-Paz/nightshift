@@ -34,6 +34,7 @@ figure + .link-cards,
   border: 1px solid var(--line);
   border-radius: var(--round-large);
   background: var(--page);
+  box-shadow: var(--lift);
   color: var(--ink);
   text-decoration: none;
 }
@@ -48,11 +49,10 @@ figure + .link-cards,
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: var(--selected);
-  color: var(--muted);
-  font-size: 1.5rem;
+  background: var(--action-soft);
+  color: var(--action);
+  font-size: 1.375rem;
   font-weight: 600;
-  line-height: 1;
   text-transform: uppercase;
 }
 
@@ -103,10 +103,6 @@ figure + .link-cards,
   font-weight: 600;
 }
 
-.pick .link-picture {
-  aspect-ratio: 3;
-}
-
 @media (hover: hover) {
   .link-card:hover {
     border-color: var(--control-line);
@@ -123,10 +119,9 @@ figure + .link-cards,
     grid-template-rows: auto minmax(0, 1fr);
   }
 
-  .with-pictures .link-picture,
-  .pick .link-picture {
+  .with-pictures .link-picture {
     aspect-ratio: 1.91;
-    font-size: 2.5rem;
+    font-size: 2rem;
   }
 
   .with-pictures > li:only-child {
@@ -135,10 +130,6 @@ figure + .link-cards,
 }
 
 @media (max-width: 39.99rem) {
-  .pick .link-picture:not(:has(img)) {
-    display: none;
-  }
-
   .with-pictures .link-card {
     grid-template-columns: 6.5rem minmax(0, 1fr);
   }
