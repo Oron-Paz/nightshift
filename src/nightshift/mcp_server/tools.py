@@ -173,7 +173,8 @@ def register(mcp: MCPServer, context: AppContext) -> None:
             str,
             _described(
                 "What you found. Put the key facts first: other agents see only the first "
-                f"{brief.FINDING_CHARS} characters. Include prices, dates and links.",
+                f"{brief.FINDING_CHARS} characters. Include prices, dates and links. The owner reads this in a chat, "
+                "so keep it short.",
                 maxLength=limits.UPDATE_TEXT,
             ),
         ],
@@ -303,16 +304,17 @@ def register(mcp: MCPServer, context: AppContext) -> None:
         summary: Annotated[
             str,
             _described(
-                "The decision in one short sentence, for example: Stay at Pine Cabin for $140. "
-                "With choices, what to pick: Where to stay.",
+                "Your pick in one short sentence with its cost, for example: Stay at Pine Cabin for $140. "
+                "With choices, what the pick is about instead, for example: Where to stay.",
                 maxLength=limits.SUMMARY,
             ),
         ],
         rationale: Annotated[
             str,
             _described(
-                "Why, in one or two short sentences. The strongest reason goes first. The owner wants a simple "
-                "decision, so leave out long comparisons.",
+                "What the owner needs for a quick yes or no, in 2 to 4 short plain sentences: the main reason, the key "
+                "facts, and any catch. At most name one runner-up. Leave out the full comparison and how you worked. "
+                "That belongs in a task result.",
                 maxLength=limits.RATIONALE,
             ),
         ],
@@ -320,8 +322,8 @@ def register(mcp: MCPServer, context: AppContext) -> None:
             list[Choice] | None,
             WithJsonSchema(CHOICES_SCHEMA),
             _described(
-                f"Optional. {limits.FEWEST_CHOICES} to {limits.MOST_CHOICES} options for the owner to pick from, "
-                "shown side by side. Set recommended on exactly one."
+                f"Optional. When there's a real choice, {limits.FEWEST_CHOICES} to {limits.MOST_CHOICES} options, shown "
+                "side by side for the owner to pick from. Set recommended on exactly one."
             ),
         ] = None,
         idempotency_key: IdempotencyKey = None,
