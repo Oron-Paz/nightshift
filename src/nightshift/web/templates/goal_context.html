@@ -1,0 +1,18 @@
+{% extends "goal_base.html" %}
+{% import "parts.html" as parts with context %}
+{% block title %}Context for {{ goal.title }}, NightShift{% endblock %}
+{% block tab %}
+<p class="about">What the agents on this goal should always know. You and the agents can both add to it.</p>
+<div class="shelves">
+  <section aria-labelledby="own-title">
+    <header><h2 id="own-title">Only for this goal</h2><a href="/context/new?goal_id={{ goal.id }}">Add</a></header>
+    {% if own %}{{ parts.written(own) }}{% else %}<p class="empty blank">Nothing yet</p>{% endif %}
+  </section>
+  {% if shared %}
+  <section aria-labelledby="shared-title">
+    <h2 id="shared-title">Shared with every goal</h2>
+    {{ parts.written(shared) }}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

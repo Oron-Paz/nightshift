@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% import "parts.html" as parts with context %}
+{% block title %}Agents, NightShift{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Agents</h1></div>
+{{ parts.problem("agents") }}
+<div class="{{ "with-aside" if active else "narrow first-agent" }}">
+  <div>
+    {% if active %}
+    <ul class="agents">
+      {% for agent, kind, goal_count in active %}
+      {% set seen = agent.last_seen_at %}
+      <li>
+        {{ parts.avatar(agent.name) }}
+        <div class="agent-name">
+          <h2><bdi>{{ agent.name }}</bdi></h2>
+          <p class="meta">{{ agent.kind }}</p>
+        </div>
+        <p class="agent-facts">
+          <span class="seen {{ "seen-today" if seen and (now - seen).total_seconds() < 86400 }}"><span>{% if seen %}Seen {{ parts.ago(seen) }}{% else %}Hasn't connected yet{% endif %}</span></span>
+          <span>{% if goal_count %}On {{ goal_count }} active {{ "goal" if goal_count == 1 else "goals" }}{% else %}No active goals{% endif %}</span>
+          {% set wakeup = wakeups.get(agent.id) %}
+          {% if agent.id in listening %}<span>Listening now</span>{% endif %}
+          {% if wakeup %}<a href="/agents/{{ agent.id }}/wake" {% if wakeup.last_problem %}class="wake-failed"{% endif %}>{% if wakeup.last_problem %}Couldn't be woken{% else %}Wakes when you post{% endif %}<span class="visually-hidden">, {{ agent.name }}</span></a>{% endif %}
+        </p>
+        <div class="actions">
+          <details class="agent-setup {{ "setup-first" if not seen }}" id="setup-{{ agent.id }}" name="setup">
+            <summary>Connect<span class="visually-hidden"> {{ agent.name }}</span></summary>
+            <div class="panel">{% include "setup.html" %}</div>
+          </details>
+          <details class="menu" id="menu-{{ agent.id }}">
+            <summary aria-label="More actions for {{ agent.name }}">{{ parts.icon("more") }}</summary>
+            <div>
+              {% if kind.needs_token %}
+              {{ parts.confirm("rotate-" ~ agent.id, "New token", "The old token stops working straight away and this agent has to be connected again.", "/agents/" ~ agent.id ~ "/rotate", "Yes, make a new token") }}
+              {% else %}
+              {{ parts.confirm("rotate-" ~ agent.id, "Sign out", "This agent stops working straight away and has to be connected again.", "/agents/" ~ agent.id ~ "/rotate", "Yes, sign it out") }}
+              {% endif %}
+              {{ parts.confirm("revoke-" ~ agent.id, "Revoke", "This agent can never connect again. What it wrote stays in the history. This can't be undone.", "/agents/" ~ agent.id ~ "/revoke", "Yes, revoke it") }}
+            </div>
+          </details>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p>Each always-on agent you connect gets its own identity here, so you can see who did what and cut one off without touching the rest. Create the first one below.</p>
+    {% endif %}
+    {% if revoked %}
+    <details class="more" id="revoked"><summary>Revoked ({{ revoked | length }})</summary>
+      <ul class="plain">{% for agent in revoked %}<li><bdi>{{ agent.name }}</bdi> <span class="meta">{{ agent.kind }}, revoked {{ parts.ago(agent.revoked_at) }}</span></li>{% endfor %}</ul>
+    </details>
+    {% endif %}
+  </div>
+
+  <section class="new-agent" aria-labelledby="new-agent-title">
+    <h2 id="new-agent-title">Add an agent</h2>
+    <form class="stack" method="post" action="/agents">
+      {{ parts.csrf() }}
+      {{ parts.problem("agent") }}
+      <div>
+        <label for="name">Name</label>
+        <input id="name" name="name" required maxlength="{{ limits.NAME }}" value="{{ parts.typed("agent", "name") }}" autocomplete="off" {{ parts.describe("agent") }}>
+      </div>
+      <div>
+        <label for="kind">What is it?</label>
+        <select id="kind" name="kind">{% for kind in kinds %}<option {% if rejected and rejected.values.get("kind") == kind.name %}selected{% endif %}>{{ kind.name }}</option>{% endfor %}</select>
+      </div>
+      <button class="primary">Create agent</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

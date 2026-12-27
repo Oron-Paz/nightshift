@@ -1,0 +1,54 @@
+{% import "parts.html" as parts with context %}
+<!doctype html>
+<html lang="en" {% if theme in ("light", "dark") %}data-theme="{{ theme }}"{% endif %}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  {% if theme in ("light", "dark") %}
+  <meta name="color-scheme" content="{{ theme }}">
+  <meta name="theme-color" content="{{ "#ffffff" if theme == "light" else "#0a0a0a" }}">
+  {% else %}
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+  {% endif %}
+  <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "allowScriptTags": false, "historyCacheSize": 0}'>
+  <title>{% block title %}NightShift{% endblock %}</title>
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="/static/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+  {% for sheet in ("nightshift", "goals", "chat", "context", "access") %}
+  <link rel="stylesheet" href="/static/{{ sheet }}.css">
+  {% endfor %}
+  <script src="/static/htmx-2.0.11.min.js" defer></script>
+  <script src="/static/nightshift.js" defer></script>
+</head>
+<body class="{{ "app" if is_owner else "signed-out" }} {% block body_class %}{% endblock %}">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="side">
+    <a class="wordmark" href="/" translate="no"><img src="/static/icon.svg" alt="" width="22" height="22"><span>NightShift</span></a>
+    {% if is_owner %}
+    {% set path = request.url.path %}
+    <nav class="tabs" aria-label="Main">
+      <a href="/" {% if path == "/" %}aria-current="page"{% endif %}>{{ parts.icon("home") }}<span>Home</span>{% include "live/waiting_count.html" %}</a>
+      <a href="/context" {% if path.startswith("/context") %}aria-current="true"{% endif %}>{{ parts.icon("context") }}<span>Context</span></a>
+      <a href="/agents" {% if path.startswith("/agents") %}aria-current="page"{% endif %}>{{ parts.icon("agents") }}<span>Agents</span></a>
+    </nav>
+    <nav class="side-goals" aria-labelledby="side-goals-title">
+      <div><h2 id="side-goals-title">Goals</h2><a href="/goals/new" aria-label="New goal" title="New goal">{{ parts.icon("add") }}</a></div>
+      {% include "live/side_goals.html" %}
+    </nav>
+    <nav class="side-help" aria-label="Help and settings">
+      <a href="/docs" {% if path == "/docs" %}aria-current="page"{% endif %}>{{ parts.icon("guide") }}<span>Docs</span></a>
+      <a href="/settings" {% if path == "/settings" %}aria-current="page"{% endif %}>{{ parts.icon("settings") }}<span>Settings</span></a>
+      <form method="post" action="/logout">{{ parts.csrf() }}<button class="quiet">Log out</button></form>
+    </nav>
+    {% endif %}
+  </header>
+  <main id="main" tabindex="-1">
+    {% set notice = take_notice() %}
+    {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <p id="announcer" class="visually-hidden" role="status">{% block announcement %}{% endblock %}</p>
+</body>
+</html>

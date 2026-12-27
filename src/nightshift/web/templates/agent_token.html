@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% import "parts.html" as parts with context %}
+{% block title %}Connect {{ agent.name }}, NightShift{% endblock %}
+{% block content %}
+<div class="narrow connect">
+  <header>
+    {{ parts.avatar(agent.name) }}
+    <h1>Connect <bdi>{{ agent.name }}</bdi></h1>
+  </header>
+  {% if kind.needs_token %}
+  <section class="token-once" aria-labelledby="token-title">
+    <h2 id="token-title">Copy the token now</h2>
+    <p>It's shown only once. If you lose it, make a new one from the Agents page.{% if rotated %} The old token has stopped working.{% endif %}</p>
+    {{ parts.copyable("header-" ~ agent.id, "Authorization header value", "Bearer " ~ token) }}
+    {{ parts.copyable("token-" ~ agent.id, "Token on its own", token) }}
+  </section>
+  {% elif rotated %}
+  <p class="notice">It has been signed out and needs to connect again.</p>
+  {% endif %}
+  <section aria-labelledby="steps-title">
+    <h2 id="steps-title">Set it up</h2>
+    {% include "setup.html" %}
+  </section>
+  <footer>
+    <a class="button" href="/agents">Back to agents</a>
+    <p class="hint">Next, add <bdi>{{ agent.name }}</bdi> to a goal. It only sees goals you put it on.</p>
+  </footer>
+</div>
+{% endblock %}

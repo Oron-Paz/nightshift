@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% import "parts.html" as parts with context %}
+{% block title %}Context, NightShift{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Context</h1></div>
+<p class="about">Things your agents should always know, such as "I don't drive" or "keep answers short".</p>
+<div class="shelves">
+  <section aria-labelledby="shared-title">
+    <header><h2 id="shared-title">For every goal</h2><a href="/context/new" aria-describedby="shared-title">Add</a></header>
+    {% if shared %}{{ parts.written(shared) }}{% else %}<p class="empty blank">Nothing yet</p>{% endif %}
+  </section>
+  {% for shelf in shelves %}
+  <section aria-labelledby="shelf-{{ shelf.goal.id }}">
+    <header><h2 id="shelf-{{ shelf.goal.id }}">Only for <bdi>{{ shelf.goal.title }}</bdi></h2><a href="/context/new?goal_id={{ shelf.goal.id }}" aria-describedby="shelf-{{ shelf.goal.id }}">Add</a></header>
+    {% if shelf.notes %}{{ parts.written(shelf.notes) }}{% else %}<p class="empty blank">Nothing yet</p>{% endif %}
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

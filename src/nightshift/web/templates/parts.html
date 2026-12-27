@@ -1,0 +1,97 @@
+{% macro icon(name) %}
+<svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+  {%- if name == "home" %}<path d="M3 9 10 3l7 6v7.5h-4.5V12h-5v4.5H3z"/>
+  {%- elif name == "add" %}<path d="M10 4.5v11M4.5 10h11"/>
+  {%- elif name == "settings" %}<path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/>
+  {%- elif name == "context" %}<path d="M5 2.5h7l3.5 3.5v11.5H5zM8 9h4.5M8 12.5h4.5"/>
+  {%- elif name == "agents" %}<path d="M7.5 9.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 16.5c.3-3 2.5-4.5 5.5-4.5s5.2 1.5 5.5 4.5M13 3.8a3 3 0 0 1 0 5.4M15 12.5c1.7.6 2.8 1.9 3 4"/>
+  {%- elif name == "open" %}<circle cx="10" cy="10" r="7"/>
+  {%- elif name == "held" %}<circle cx="10" cy="10" r="7"/><path class="solid" d="M10 6a4 4 0 0 1 0 8z"/>
+  {%- elif name == "done" %}<circle class="solid" cx="10" cy="10" r="7.5"/><path class="tick" d="m6.75 10.25 2.25 2.25 4.25-4.75"/>
+  {%- elif name == "cancelled" %}<circle cx="10" cy="10" r="7"/><path d="M7 10h6"/>
+  {%- elif name == "more" %}<path class="solid" d="M4.5 8.75a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zM10 8.75a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zM15.5 8.75a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5z"/>
+  {%- elif name == "guide" %}<path d="M4 3.5h9.5A2.5 2.5 0 0 1 16 6v11H6.5A2.5 2.5 0 0 1 4 14.5zM4 14.5A2.5 2.5 0 0 1 6.5 12H16"/>
+  {%- elif name == "memory" %}<path d="M10 3.5 17 7l-7 3.5L3 7zM3 10.5 10 14l7-3.5M3 14l7 3.5 7-3.5"/>
+  {%- endif %}
+</svg>
+{% endmacro %}
+
+{% macro avatar(name) %}{% set brand = brands[name] %}<span class="avatar by-{{ brand or "other" }}" aria-hidden="true">{% if brand %}<svg><use href="/static/agents.svg#{{ brand }}"/></svg>{% else %}{{ name[:2] | capitalize }}{% endif %}</span>{% endmacro %}
+
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endmacro %}
+
+{% macro clock(value) %}<time datetime="{{ value.isoformat() }}" data-local>{{ value | utc }}</time>{% endmacro %}
+
+{% macro time_only(value) %}<time datetime="{{ value.isoformat() }}" data-local="time">{{ value | utc_time }}</time>{% endmacro %}
+
+{% macro author(agent_id) %}{% if agent_id %}<bdi>{{ names[agent_id] }}</bdi> (agent){% else %}you{% endif %}{% endmacro %}
+
+{% macro ago(value) %}<time datetime="{{ value.isoformat() }}">{{ value | relative_to(now) }}</time>{% endmacro %}
+
+{% macro problem(form) %}
+{% if rejected and rejected.form == form %}<p class="problem" id="{{ form }}-problem" role="alert" data-unsaved>{{ rejected.message }}</p>{% endif %}
+{% endmacro %}
+
+{% macro describe(form) %}{% if rejected and rejected.form == form %}autofocus aria-describedby="{{ form }}-problem"{% endif %}{% endmacro %}
+
+{% macro typed(form, name) %}{% if rejected and rejected.form == form %}{{ rejected.values.get(name, "") }}{% endif %}{% endmacro %}
+
+{% macro said(who, text) %}
+<figure class="said">
+  <figcaption><bdi>{{ who }}</bdi> (agent) wrote</figcaption>
+  <blockquote dir="auto">{{ text }}</blockquote>
+</figure>
+{% endmacro %}
+
+{% macro confirm(id, label, explanation, action, button, fields={}, tone="danger") %}
+<details class="confirm" id="{{ id }}" name="confirm">
+  <summary>{{ label }}</summary>
+  <form method="post" action="{{ action }}">
+    {{ csrf() }}
+    {% for name, value in fields.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    <p>{{ explanation }}</p>
+    <button class="{{ tone }}">{{ button }}</button>
+  </form>
+</details>
+{% endmacro %}
+
+{% macro status(goal) %}<span class="status status-{{ goal.status }}">{{ goal.status | capitalize }}</span>{% endmacro %}
+
+{% macro doing(row) %}
+{% if row.goal.status == "paused" %}Paused. Agents won't work on it until you resume it.
+{% elif row.goal.status == "done" %}Finished.
+{% elif row.goal.status == "cancelled" %}Cancelled.
+{% elif row.held %}<bdi>{{ names[row.held[0].claimed_by] }}</bdi> is working on <q dir="auto">{{ row.held[0].title }}</q>{% if row.held | length > 1 %} and {{ row.held | length - 1 }} more {{ "task is" if row.held | length == 2 else "tasks are" }} in progress{% endif %}.
+{% elif not row.members | rejectattr("revoked_at") | list %}No agents are on this goal, so nobody is working on it.
+{% elif row.ready %}{{ row.ready }} {{ "task is" if row.ready == 1 else "tasks are" }} ready for the next agent that checks in.
+{% elif row.total %}Every task is done. Agents will plan what's next, or you can mark the goal done.
+{% else %}No tasks yet. The first agent to check in will plan them.{% endif %}
+{% endmacro %}
+
+{% macro written(items) %}
+<ul class="notes">
+  {% for note in items %}
+  <li>
+    <span class="kind kind-{{ note.kind }}">{{ icon(note.kind) }}</span>
+    <div class="note-name">
+      <a href="/context/{{ note.id }}" dir="auto">{{ note.title }}</a>
+      <p class="excerpt" dir="auto">{{ note.body[:200] }}</p>
+    </div>
+    <p class="meta"><span>{{ note.kind | capitalize }} by {{ author(note.updated_by) }}</span> <span>Saved {{ ago(note.updated_at) }}</span></p>
+  </li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+
+{% macro way(kind) %}
+{% if kind.path %}<span class="way">{% for place in kind.path %}{% if not loop.first %} <span aria-hidden="true">→</span><span class="visually-hidden">, then</span> {% endif %}<b>{{ place }}</b>{% endfor %}</span>{% endif %}
+{% if kind.link %}<a class="button" href="{{ kind.link }}" target="_blank" rel="noopener noreferrer">Open that page</a>{% endif %}
+{% endmacro %}
+
+{% macro copyable(id, label, text) %}
+<div class="copyable">
+  <h3 id="{{ id }}-label">{{ label }}</h3>
+  <pre id="{{ id }}" tabindex="0" aria-labelledby="{{ id }}-label">{{ text }}</pre>
+  <button type="button" data-copy="{{ id }}" aria-describedby="{{ id }}-label" hidden>Copy</button>
+</div>
+{% endmacro %}

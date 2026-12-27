@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Log in, NightShift{% endblock %}
+{% block content %}
+<div class="login">
+  <img src="/static/icon.svg" alt="" width="40" height="40">
+  <h1>Log in to NightShift</h1>
+  <form class="stack" method="post" action="/login">
+    {{ parts.csrf() }}
+    <input type="hidden" name="next" value="{{ next }}">
+    {% if error %}<p class="problem" id="login-problem" role="alert">{{ error }}</p>{% endif %}
+    <input name="username" value="owner" autocomplete="username" hidden>
+    <div>
+      <label for="password">Owner password</label>
+      <input id="password" name="password" type="password" required autocomplete="current-password" autofocus {% if error %}aria-describedby="login-problem"{% endif %}>
+    </div>
+    <button class="primary">Log in</button>
+  </form>
+  <p class="hint">It's the NIGHTSHIFT_OWNER_PASSWORD you set on the server.</p>
+</div>
+{% endblock %}

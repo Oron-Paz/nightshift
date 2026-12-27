@@ -1,0 +1,8 @@
+{% set here = goal.id if goal else none %}
+<ul id="side-goals" {% if oob %}hx-swap-oob="true"{% endif %}>
+  {% for each, waiting_here in sidebar_goals %}
+  <li><a href="/goals/{{ each.id }}" {% if each.id == here %}aria-current="true"{% endif %}><span dir="auto">{{ each.title }}</span>{% if waiting_here %} <b class="count">{{ waiting_here }}<span class="visually-hidden"> waiting for you</span></b>{% endif %}</a></li>
+  {% else %}
+  <li class="meta">None in progress</li>
+  {% endfor %}
+</ul>

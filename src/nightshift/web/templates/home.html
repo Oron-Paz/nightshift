@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% import "parts.html" as parts with context %}
+{% block title %}Home, NightShift{% endblock %}
+{% block announcement %}{{ pending | length }} waiting for you.{% endblock %}
+{% block content %}
+{% if not (current or ended) %}
+<div class="narrow start">
+  <h1>Start with a goal</h1>
+  <p>A goal is something your agents finish together, each on its own schedule. You say what done looks like, and they check in, pick up tasks and ask you when a choice is yours.</p>
+  <ol class="setup">
+    <li>
+      {{ parts.icon("done" if has_agents else "open") }}
+      <div><h2>Connect an agent</h2><p class="meta">{{ "Your agents are set up." if has_agents else "Create one here, then follow the steps to connect it to this server." }}</p></div>
+      {% if not has_agents %}<a class="button primary" href="/agents">Create an agent</a>{% endif %}
+    </li>
+    <li>
+      {{ parts.icon("open") }}
+      <div><h2>Set a goal</h2><p class="meta">Say what done looks like and choose which agents work on it.</p></div>
+      <a class="button {% if has_agents %}primary{% endif %}" href="/goals/new">Create a goal</a>
+    </li>
+    <li>
+      {{ parts.icon("open") }}
+      <div><h2>Answer when they ask</h2><p class="meta">Decisions and questions show up on this page.</p></div>
+    </li>
+  </ol>
+</div>
+{% else %}
+<div class="home">
+  {% include "live/requests.html" %}
+  <section aria-labelledby="goals-title">
+    <div class="page-head"><h2 id="goals-title">Your goals</h2><a class="button" href="/goals/new">New goal</a></div>
+    {% if not has_agents %}<p class="empty blank">You have no agents, so nobody is working on these goals. <a href="/agents">Create an agent</a></p>{% endif %}
+    {% include "live/goals.html" %}
+  </section>
+  {% include "live/latest.html" %}
+  <div hx-get="/live" hx-trigger="every 20s" hx-swap="none"></div>
+</div>
+{% endif %}
+{% endblock %}

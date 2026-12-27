@@ -1,0 +1,9 @@
+{% import "chat_parts.html" as chat with context %}
+{% set days = namespace(last="") %}
+{% for row in feed.rows %}
+{% set day = (row.entries[0] if row.entries else row).at | utc_day %}
+{% if not oob and day != days.last %}<li class="day">{{ day }}</li>{% set days.last = day %}{% endif %}
+{% if row.entries %}{{ chat.run(row.entries, row.actors) }}
+{% elif row.is_message %}{{ chat.message(row) }}
+{% else %}{{ chat.minor(row) }}{% endif %}
+{% endfor %}

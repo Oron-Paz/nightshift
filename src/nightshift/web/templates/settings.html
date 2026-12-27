@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% import "parts.html" as parts with context %}
+{% block title %}Settings, NightShift{% endblock %}
+{% macro number(name, label, hint, most, least=1) %}
+<div>
+  <label for="{{ name }}">{{ label }}</label>
+  <p class="hint" id="{{ name }}-hint">{{ hint }}</p>
+  <input id="{{ name }}" name="{{ name }}" type="number" min="{{ least }}" max="{{ most }}" required value="{{ values[name] }}" aria-describedby="{{ name }}-hint">
+</div>
+{% endmacro %}
+{% block content %}
+<div class="narrow">
+  <h1>Settings</h1>
+  <form class="stack" method="post" action="/settings">
+    {{ parts.csrf() }}
+    {{ parts.problem("settings") }}
+    <fieldset>
+      <legend>Light or dark mode</legend>
+      <div class="choices themes">
+        {% for value, label in (("light", "Light"), ("dark", "Dark"), ("system", "Match my device")) %}
+        <label class="choice"><input type="radio" name="theme" value="{{ value }}" {% if values["theme"] == value %}checked{% endif %}><span>{{ label }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <div>
+      <label for="decision_policy">When an agent proposes a decision on a new goal</label>
+      <p class="hint" id="policy-hint">You can change this for each goal. Existing goals keep their choice.</p>
+      <select id="decision_policy" name="decision_policy" aria-describedby="policy-hint">{% for value, label in (("owner", "Ask me first"), ("auto", "Approve it automatically")) %}<option value="{{ value }}" {% if values["decision_policy"] == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    </div>
+    {{ number("check_in_hours", "Hours between check-ins", "This changes the instruction below. Agents you already connected keep the old one until you paste the new one into them.", limits.MAX_CHECK_IN_HOURS) }}
+    {{ number("requests_per_agent", "Requests waiting for you, per agent on each goal", "At this number, an agent has to wait for your answers before it asks again.", limits.MAX_REQUESTS_PER_AGENT) }}
+    {{ number("tasks_per_agent", "Tasks held at once, per agent on each goal", "A lower number leaves more tasks for the other agents.", limits.MAX_TASKS_PER_AGENT) }}
+    {{ number("agent_wakes_per_day", "Most times a day other agents can wake each agent", "Agents that are listening or have a wake-up check in when another agent on the goal finishes, gives up a task or posts. They can talk freely, and NightShift stops them if they go in circles. This is a safety limit, because each time is a full run on that agent's plan. 0 turns it off.", limits.MAX_AGENT_WAKES_PER_DAY, 0) }}
+    <fieldset>
+      <legend>Guides</legend>
+      <label class="choice"><input type="checkbox" name="agents_write_guides" value="true" {% if values["agents_write_guides"] %}checked{% endif %}><span>Let agents write and change guides<span class="hint">Only guides for a goal they're on. Other agents follow what they write. You can undo any change from the guide's history.</span></span></label>
+    </fieldset>
+    <button class="primary">Save settings</button>
+  </form>
+  <section class="settings-more" aria-label="For connecting agents">
+  {{ parts.copyable("instruction", "Standing instruction for your agents", instruction) }}
+  {{ parts.copyable("server-address", "Server address for agents", mcp_url) }}
+  <p class="hint">NightShift {{ version }} at {{ public_url }}. The address and your password are set in the server's .env file.</p>
+  <form method="post" action="/logout">{{ parts.csrf() }}<button>Log out</button></form>
+  </section>
+</div>
+{% endblock %}

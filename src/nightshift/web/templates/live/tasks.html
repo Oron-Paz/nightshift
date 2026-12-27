@@ -1,0 +1,80 @@
+{% import "parts.html" as parts with context %}
+{% macro cancel(task) %}
+{% set label %}{{ parts.icon("more") }}<span class="visually-hidden">Cancel task: <bdi>{{ task.title }}</bdi></span>{% endset %}
+{{ parts.confirm("cancel-" ~ task.id, label, "Cancel this task? Agents won't be able to work on it any more. This can't be undone.", "/goals/" ~ goal.id ~ "/tasks/" ~ task.id ~ "/cancel", "Yes, cancel this task") }}
+{% endmacro %}
+{% macro origin(task) %}Added by {% if task.created_by %}<bdi>{{ names[task.created_by] }}</bdi> (agent){% else %}you{% endif %}{% endmacro %}
+{% macro details(task) %}
+{% if task.details and task.created_by %}{{ parts.said(names[task.created_by], task.details) }}
+{% elif task.details %}<p class="own-words" dir="auto">{{ task.details }}</p>{% endif %}
+{% endmacro %}
+<section id="tasks" aria-labelledby="tasks-title" {% if oob %}hx-swap-oob="true"{% endif %}>
+  <h2 id="tasks-title">Tasks</h2>
+  {{ parts.problem("tasks") }}
+  {% if not (tasks.held or tasks.open or tasks.done or tasks.cancelled) %}
+  <p class="empty blank">No tasks yet. Your agents will break the goal into tasks when they check in, or you can add the first one below.</p>
+  {% else %}
+  <div class="board">
+    {% if tasks.held %}
+    <h3>In progress <span class="tally">{{ tasks.held | length }}</span></h3>
+    <ul class="tasks">
+      {% for task in tasks.held %}
+      <li class="task task-held by-{{ brands[names[task.claimed_by]] or "other" }}">
+        {{ parts.icon("held") }}
+        <p class="task-title" dir="auto">{{ task.title }}</p>
+        <div class="task-facts">
+          <p class="holder"><bdi>{{ names[task.claimed_by] }}</bdi> has this until {{ parts.clock(task.lease_expires_at) }}, {{ parts.ago(task.lease_expires_at) }}</p>
+          <p class="meta">{{ origin(task) }}</p>
+        </div>
+        {{ details(task) }}
+        {{ cancel(task) }}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+
+    {% if tasks.open %}
+    <h3>Open <span class="tally">{{ tasks.open | length }}</span></h3>
+    <ul class="tasks">
+      {% for task in tasks.open %}
+      <li class="task task-open">
+        {{ parts.icon("open") }}
+        <p class="task-title" dir="auto">{{ task.title }}</p>
+        <div class="task-facts">
+          {% if task.claimed_by %}<p class="holder"><bdi>{{ names[task.claimed_by] }}</bdi> ran out of time {{ parts.ago(task.lease_expires_at) }}. Any agent can take it.</p>{% endif %}
+          <p class="meta">{{ origin(task) }}</p>
+        </div>
+        {{ details(task) }}
+        {{ cancel(task) }}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+
+    {% if tasks.done %}
+    <h3>Done <span class="tally">{{ tasks.done | length }}</span></h3>
+    <ul class="tasks">
+      {% for task in tasks.done %}
+      <li class="task task-done">
+        {{ parts.icon("done") }}
+        <p class="task-title" dir="auto">{{ task.title }}</p>
+        <details class="more" id="result-{{ task.id }}">
+          <summary>Result from <bdi>{{ names[task.claimed_by] }}</bdi> (agent)</summary>
+          {{ parts.said(names[task.claimed_by], task.result or "") }}
+        </details>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+
+    {% if tasks.cancelled %}
+    <details class="more" id="cancelled-tasks">
+      <summary>Cancelled ({{ tasks.cancelled | length }})</summary>
+      <ul class="tasks">
+        {% for task in tasks.cancelled %}<li class="task">{{ parts.icon("cancelled") }}<p class="task-title" dir="auto">{{ task.title }}</p><p class="meta">{{ origin(task) }}</p></li>{% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>

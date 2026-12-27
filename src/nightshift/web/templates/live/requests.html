@@ -1,0 +1,62 @@
+{% import "parts.html" as parts with context %}
+{% macro own_answer(approval, key) %}
+<div class="reply">
+  <label for="typed-{{ approval.id }}">Your answer</label>
+  <textarea id="typed-{{ approval.id }}" name="typed" rows="2" maxlength="{{ limits.ANSWER }}" {{ parts.describe(key) }}>
+{{ parts.typed(key, "typed") }}</textarea>
+  <button class="primary">Send answer</button>
+</div>
+{% endmacro %}
+{% macro card(approval, name, decision) %}
+{% set key = approval.id | string %}
+{% set refused = rejected and rejected.form == key %}
+<article class="request" id="request-{{ approval.id }}">
+  <header>
+    {{ parts.avatar(name) }}
+    <h3><bdi>{{ name }}</bdi> (agent) {{ "wants your approval" if decision else "has a question" }}</h3>
+    <p class="meta">{% if goal_titles %}<a href="/goals/{{ approval.goal_id }}"><bdi>{{ goal_titles[approval.goal_id] }}</bdi></a>, {% endif %}{{ parts.ago(approval.created_at) }}</p>
+  </header>
+  <figure class="said">
+    <figcaption><bdi>{{ name }}</bdi> (agent) wrote</figcaption>
+    <blockquote dir="auto"><strong>{{ decision.summary if decision else approval.question }}</strong></blockquote>
+    {% if decision %}<blockquote dir="auto">{{ decision.rationale }}</blockquote>{% endif %}
+  </figure>
+  <form method="post" action="/approvals/{{ approval.id }}/{{ "decision" if decision else "answer" }}">
+    {{ parts.csrf() }}<input type="hidden" name="back" value="{{ back }}">
+    {{ parts.problem(key) }}
+    {% if decision %}
+    <div class="verdict">
+      <details class="more" id="own-{{ approval.id }}" {% if refused %}open{% endif %}>
+        <summary>Add a note</summary>
+        <label for="note-{{ approval.id }}">Note for the agents, sent with your decision</label>
+        <textarea id="note-{{ approval.id }}" name="note" rows="2" maxlength="{{ limits.ANSWER }}" {{ parts.describe(key) }}>
+{{ parts.typed(key, "note") }}</textarea>
+      </details>
+      <button name="verdict" value="reject">Reject</button>
+      <button class="primary" name="verdict" value="approve">Approve</button>
+    </div>
+    {% elif approval.options %}
+    <fieldset>
+      <legend>Pick an answer to send it</legend>
+      <div class="options">{% for option in approval.options %}<button name="choice" value="{{ option }}" dir="auto">{{ option }}</button>{% endfor %}</div>
+    </fieldset>
+    <details class="more" id="own-{{ approval.id }}" {% if refused %}open{% endif %}>
+      <summary>Write your own answer</summary>
+      {{ own_answer(approval, key) }}
+    </details>
+    {% else %}
+    {{ own_answer(approval, key) }}
+    {% endif %}
+  </form>
+</article>
+{% endmacro %}
+<section id="requests" class="requests" aria-labelledby="requests-title" {% if oob %}hx-swap-oob="true"{% endif %}>
+  {% set shown = pending | map(attribute="id") | map("string") | list %}
+  {% if back == "home" %}<h1 id="requests-title">{% if pending %}{{ pending | length }} {{ "thing needs" if pending | length == 1 else "things need" }} your answer{% else %}Nothing needs you right now{% endif %}</h1>
+  {% elif pending %}<h2 id="requests-title">Needs your answer</h2>{% endif %}
+  {% if rejected and rejected.form not in shown and rejected.form not in ("members", "task", "tasks") %}{{ parts.problem(rejected.form) }}{% endif %}
+  {% for approval in pending %}
+  {{ card(approval, names[approval.requested_by], decisions_by_id.get(approval.decision_id)) }}
+  {% endfor %}
+  {% if back == "home" and not pending %}<p class="empty">When an agent has a question or wants a decision approved, you answer it here.</p>{% endif %}
+</section>
