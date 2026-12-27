@@ -1,15 +1,31 @@
 @font-face {
-  font-family: "Geist";
-  src: url("fonts/geist-latin-ext.woff2") format("woff2");
+  font-family: "Instrument Sans";
+  src: url("fonts/instrument-sans-latin-ext.woff2") format("woff2");
   font-weight: 400 700;
   font-display: swap;
   unicode-range: U+100-2BA, U+2BD-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-2FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113;
 }
 
 @font-face {
-  font-family: "Geist";
-  src: url("fonts/geist-latin.woff2") format("woff2");
+  font-family: "Instrument Sans";
+  src: url("fonts/instrument-sans-latin.woff2") format("woff2");
   font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+
+@font-face {
+  font-family: "Newsreader";
+  src: url("fonts/newsreader-latin-ext.woff2") format("woff2");
+  font-weight: 400 600;
+  font-display: swap;
+  unicode-range: U+100-2BA, U+2BD-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-2FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113;
+}
+
+@font-face {
+  font-family: "Newsreader";
+  src: url("fonts/newsreader-latin.woff2") format("woff2");
+  font-weight: 400 600;
   font-display: swap;
   unicode-range: U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
 }
@@ -17,37 +33,39 @@
 :root {
   color-scheme: light dark;
 
-  --page: light-dark(#ffffff, #0a0a0a);
-  --subtle: light-dark(#fafafa, #111111);
-  --hover: light-dark(#f5f5f5, #1a1a1a);
-  --selected: light-dark(#eeeeee, #232323);
-  --popover: light-dark(#ffffff, #171717);
+  --page: light-dark(#f7f7f6, #171918);
+  --subtle: light-dark(#f0f0ee, #1e211f);
+  --hover: light-dark(#eeeeec, #232624);
+  --selected: light-dark(#e7e8e5, #2b2f2c);
+  --field: light-dark(#ffffff, #1e211f);
+  --popover: light-dark(#ffffff, #232624);
 
-  --line: light-dark(#ebebeb, #262626);
-  --field-line: light-dark(#d4d4d4, #3a3a3a);
-  --control-line: light-dark(#8f8f8f, #757575);
+  --line: light-dark(#e1e2df, #2f3330);
+  --field-line: light-dark(#cfd1cd, #424743);
+  --control-line: light-dark(#858a86, #7a817c);
 
-  --ink: light-dark(#111111, #ededed);
-  --muted: light-dark(#666666, #a0a0a0);
+  --ink: light-dark(#1b1f1c, #e9ebe8);
+  --muted: light-dark(#5b615d, #a3aaa5);
 
-  --attention: light-dark(#946200, #ffca16);
-  --attention-fill: light-dark(#f5a300, #ffc53d);
-  --action: light-dark(#5b4fd6, #a8a0ff);
-  --action-hover: light-dark(#4a3fbe, #beb8ff);
-  --action-soft: light-dark(#f0effd, #242044);
-  --on-action: light-dark(#ffffff, #0a0a0a);
-  --done: light-dark(#2b9a66, #3dd68c);
-  --danger: light-dark(#c62a2f, #ff9592);
+  --attention: light-dark(#1f5c45, #8ccbae);
+  --attention-fill: light-dark(#1f5c45, #8ccbae);
+  --action: light-dark(#1f5c45, #8ccbae);
+  --action-hover: light-dark(#174836, #a5d9c1);
+  --action-soft: light-dark(#e2ebe6, #233029);
+  --on-action: light-dark(#ffffff, #10201a);
+  --done: light-dark(#6b726d, #9aa39d);
+  --danger: light-dark(#b3261e, #ff9a92);
   --focus: var(--action);
 
   --lift: 0 1px 2px light-dark(rgb(0 0 0 / 0.05), rgb(0 0 0 / 0.4));
   --float: 0 0 0 1px light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.12)), 0 12px 32px -8px rgb(0 0 0 / 0.24);
 
+  --serif: "Newsreader", Georgia, serif;
   --caption: 0.8125rem;
-  --body: 0.875rem;
-  --title: 0.9375rem;
-  --control: 2rem;
-  --round-small: 6px;
+  --body: 0.9375rem;
+  --title: 1rem;
+  --control: 2.25rem;
+  --round-small: 8px;
   --round: 8px;
   --round-large: 12px;
   --gutter: clamp(1rem, 3vw, 2rem);
@@ -107,7 +125,7 @@ body {
   margin: 0;
   background: var(--page);
   color: var(--ink);
-  font: 400 var(--body) / 1.55 "Geist", system-ui, sans-serif;
+  font: 400 var(--body) / 1.55 "Instrument Sans", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   overflow-wrap: anywhere;
@@ -135,9 +153,8 @@ h3 {
 }
 
 h1 {
-  font-size: 1.5rem;
-  line-height: 1.25;
-  letter-spacing: -0.03em;
+  font: 400 2.25rem / 1.15 var(--serif);
+  letter-spacing: -0.02em;
 }
 
 h2 {
@@ -244,11 +261,17 @@ main:focus {
 .wordmark {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
-  font-size: var(--title);
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  gap: 0.5rem;
+  font: 500 1.3125rem / 1 var(--serif);
+  letter-spacing: -0.015em;
   text-decoration: none;
+}
+
+.moon {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: var(--action);
 }
 
 .tabs a,
@@ -265,23 +288,16 @@ main:focus {
   color: var(--ink);
 }
 
-:is(.tabs, .side-help) a[aria-current] .icon {
-  color: var(--action);
+:is(.tabs, .side-goals) a:has(.count) {
+  color: var(--ink);
+  font-weight: 600;
 }
 
 .count {
-  white-space: nowrap;
-  display: inline-block;
-  min-width: 1.125rem;
-  padding: 0 0.3rem;
-  border-radius: 1rem;
-  background: var(--attention-fill);
-  color: #1a1200;
-  font-size: 0.6875rem;
-  font-weight: 600;
+  color: var(--action);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  line-height: 1.125rem;
-  text-align: center;
+  white-space: nowrap;
 }
 
 .narrow,
@@ -348,11 +364,10 @@ button,
   justify-content: center;
   gap: 0.4rem;
   min-height: var(--control);
-  padding: 0.25rem 0.75rem;
-  border: 1px solid var(--field-line);
+  padding: 0.25rem 0.95rem;
+  border: 1px solid transparent;
   border-radius: var(--round-small);
-  background: var(--page);
-  box-shadow: var(--lift);
+  background: var(--selected);
   color: var(--ink);
   font: inherit;
   font-weight: 500;
@@ -361,7 +376,7 @@ button,
   text-decoration: none;
   cursor: pointer;
   touch-action: manipulation;
-  transition: background-color 120ms ease, border-color 120ms ease, transform 120ms var(--ease-out);
+  transition: background-color 120ms ease, transform 120ms var(--ease-out);
 }
 
 button:active,
@@ -395,7 +410,7 @@ button:active,
   button:hover,
   .button:hover,
   .actions summary:hover {
-    background: var(--hover);
+    background: var(--field-line);
   }
 
   .primary:hover {
@@ -429,7 +444,7 @@ select {
   padding: 0.4rem 0.7rem;
   border: 1px solid var(--control-line);
   border-radius: var(--round-small);
-  background: var(--page);
+  background: var(--field);
   color: var(--ink);
   font: inherit;
 }
@@ -805,8 +820,8 @@ mark {
 
   :root {
     --control: 2.75rem;
-    --body: 0.9375rem;
-    --title: 1rem;
+    --body: 1rem;
+    --title: 1.0625rem;
   }
 
   .app {
@@ -836,7 +851,6 @@ mark {
     align-items: center;
     justify-content: space-between;
     padding: 0.25rem var(--gutter);
-    border-bottom: 1px solid var(--line);
   }
 
   .tabs {
@@ -866,8 +880,10 @@ mark {
 
   .tabs #waiting-count {
     position: absolute;
-    top: 0.25rem;
-    left: calc(50% + 0.35rem);
+    top: 0.4rem;
+    left: calc(50% + 0.95rem);
+    font-size: var(--body);
+    line-height: 1.25;
   }
 
   input:not([type="hidden"], [type="radio"], [type="checkbox"]),
@@ -895,7 +911,7 @@ mark {
 @media (min-width: 56rem) {
   .app {
     display: grid;
-    grid-template-columns: 14.5rem minmax(0, 1fr);
+    grid-template-columns: 16rem minmax(0, 1fr);
     min-height: 100dvh;
   }
 
@@ -905,13 +921,11 @@ mark {
     display: flex;
     flex-direction: column;
     height: 100dvh;
-    padding: 1rem 0.75rem 0.75rem;
-    border-right: 1px solid var(--line);
-    background: var(--subtle);
+    padding: 1.75rem 1rem 1.25rem 1.25rem;
   }
 
   .app .wordmark {
-    padding: 0 0.5rem 1.125rem;
+    padding: 0 0.625rem 1.75rem;
   }
 
   .tabs,
@@ -922,10 +936,14 @@ mark {
     gap: 1px;
   }
 
+  .side :is(.tabs, .side-help) .icon {
+    display: none;
+  }
+
   .side nav a {
     gap: 0.6rem;
-    min-height: 2rem;
-    padding-inline: 0.5rem;
+    min-height: 2.125rem;
+    padding-inline: 0.625rem;
     border-radius: var(--round-small);
   }
 
@@ -950,7 +968,7 @@ mark {
   .side-goals {
     flex: 1;
     min-height: 0;
-    margin-top: 1.25rem;
+    margin-top: 1.75rem;
     overflow-y: auto;
   }
 
@@ -958,7 +976,7 @@ mark {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding-left: 0.5rem;
+    padding-left: 0.625rem;
   }
 
   .side-goals h2 {
@@ -974,7 +992,7 @@ mark {
   }
 
   .side-goals .meta {
-    padding: 0.3rem 0.5rem;
+    padding: 0.3rem 0.625rem;
   }
 
   .side-help {
@@ -982,7 +1000,7 @@ mark {
   }
 
   .side-help form {
-    padding-inline: 0.5rem;
+    padding-inline: 0.625rem;
   }
 
   .settings-more form {

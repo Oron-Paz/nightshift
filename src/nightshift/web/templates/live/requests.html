@@ -17,9 +17,8 @@
   <div class="pick{{ " is-recommended" if choice.recommended }}">
     {% if has_pictures %}<span class="link-picture" aria-hidden="true">{% if card and card.picture %}<img src="{{ card.picture }}" alt="" loading="lazy" decoding="async">{% else %}{{ choice.name[0] }}{% endif %}</span>{% endif %}
     <div class="pick-words">
-      {% if choice.recommended %}<p class="pick-tag">Recommended</p>{% endif %}
       <h4 id="pick-{{ approval.id }}-{{ loop.index0 }}" dir="auto">{{ choice.name }}</h4>
-      <p class="pick-fact" dir="auto">{{ choice.fact }}</p>
+      <div class="pick-facts"><p dir="auto">{{ choice.fact }}</p>{% if choice.recommended %}<p class="pick-tag">Recommended</p>{% endif %}</div>
       <p class="pick-why" dir="auto">{{ choice.why }}</p>
       {% if choice.link %}<a href="{{ choice.link }}" target="_blank" rel="noopener noreferrer nofollow">{{ choice.link | host }}<span class="visually-hidden">, opens in a new tab</span></a>{% endif %}
     </div>
@@ -61,14 +60,14 @@
     </details>
     {% elif decision %}
     <div class="verdict">
+      <button class="primary" name="verdict" value="approve">Approve</button>
+      <button name="verdict" value="reject">Reject</button>
       <details class="more" id="own-{{ approval.id }}" {% if refused %}open{% endif %}>
         <summary>Add a note</summary>
         <label for="note-{{ approval.id }}">Note for the agents, sent with your decision</label>
         <textarea id="note-{{ approval.id }}" name="note" rows="2" maxlength="{{ limits.ANSWER }}" {{ parts.describe(key) }}>
 {{ parts.typed(key, "note") }}</textarea>
       </details>
-      <button name="verdict" value="reject">Reject</button>
-      <button class="primary" name="verdict" value="approve">Approve</button>
     </div>
     {% elif approval.options %}
     <fieldset>
@@ -87,8 +86,7 @@
 {% endmacro %}
 <section id="requests" class="requests" aria-labelledby="requests-title" {% if oob %}hx-swap-oob="true"{% endif %}>
   {% set shown = pending | map(attribute="id") | map("string") | list %}
-  {% if back == "home" %}<h1 id="requests-title">{% if pending %}{{ pending | length }} {{ "thing needs" if pending | length == 1 else "things need" }} your answer{% else %}Nothing needs you right now{% endif %}</h1>
-  {% elif pending %}<h2 id="requests-title">Needs your answer</h2>{% endif %}
+  {% if back != "home" and pending %}<h2 id="requests-title">Needs your answer</h2>{% endif %}
   {% if rejected and rejected.form not in shown and rejected.form not in ("members", "task", "tasks") %}{{ parts.problem(rejected.form) }}{% endif %}
   {% for approval in pending %}
   {{ card(approval, names[approval.requested_by], decisions_by_id.get(approval.decision_id)) }}

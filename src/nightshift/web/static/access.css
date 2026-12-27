@@ -455,7 +455,9 @@
   margin-top: 1.25rem;
 }
 
-.login img {
+.login .moon {
+  width: 3rem;
+  height: 3rem;
   display: block;
 }
 
