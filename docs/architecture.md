@@ -126,7 +126,9 @@ a finished task or a given-up task from another agent, that the agent's last bri
   protocol. Checks slow to every 30 seconds after 10 minutes, so an answer can take that long to start.
 - **Other apps** get the answer within 45 seconds, whether or not there's news.
 - **One wait at a time for each agent.** Without this, every scheduled check-in would add another wait, and one message would
-  start several runs. A wait that nobody has checked for 2 minutes can be replaced.
+  start several runs. A wait that nobody has checked for 2 minutes can be replaced. A 45-second answer is different: a new
+  call takes over from the old one at once. An app that gave up early, or lost its call when NightShift restarted, would
+  otherwise be told to stop although nobody was listening.
 - **A wait is a row in `waits`**, so it survives a restart, and checking it twice gives the same answer. It belongs to one
   agent, and another agent that asks about it is told it doesn't exist.
 - **It ends after 6 days**, because Claude stops following a task after 7.

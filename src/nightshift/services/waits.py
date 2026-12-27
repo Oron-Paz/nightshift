@@ -16,12 +16,16 @@ STILL_QUIET = (
 )
 
 
-def start(session: Session, agent: Agent, *, now: datetime) -> Wait:
-    """Open a wait. It's already completed when there's news, or when the agent is listening somewhere else."""
+def start(session: Session, agent: Agent, *, held: bool = False, now: datetime) -> Wait:
+    """Open a wait. It's already completed when there's news, or when the agent is listening somewhere else.
+
+    A held wait lasts only as long as one call, so a newer call takes its place instead of being turned away.
+    """
     session.execute(select(Agent.id).where(Agent.id == agent.id).with_for_update())
     session.execute(delete(Wait).where(Wait.agent_id == agent.id, Wait.created_at < now - limits.WAIT_KEPT))
-    wait = Wait(agent_id=agent.id, status=WaitStatus.WORKING, created_at=now, last_polled_at=now, reply="")
-    if agent.id in wakeups.listening(session, now=now):
+    wait = Wait(agent_id=agent.id, status=WaitStatus.WORKING, created_at=now, last_polled_at=now, reply="", held=held)
+    in_background = select(Wait.id).where(Wait.agent_id == agent.id, ~Wait.held, *wakeups.still_listening(now))
+    if session.scalar(in_background.limit(1)):
         _complete(wait, ALREADY_LISTENING, now=now)
     else:
         abandoned = update(Wait).where(Wait.agent_id == agent.id, Wait.status == WaitStatus.WORKING)
