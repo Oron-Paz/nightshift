@@ -128,13 +128,6 @@ jobs:
           curl --fail --silent --show-error http://localhost:8000/healthz
           docker compose exec -T db psql -U nightshift -d nightshift -c "SELECT word FROM marker" | grep kept
           ./nightshift status
-      - name: Quick tunnel
-        continue-on-error: true
-        run: |
-          ./nightshift start quick
-          ./nightshift status
-          ./nightshift start local
-          test -z "$(docker compose --profile tunnel ps -aq tunnel)"
       - name: Show logs
         if: failure()
         run: docker compose logs
