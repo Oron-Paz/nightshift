@@ -144,6 +144,15 @@ class Wait(Base):
     woken_by_agent: Mapped[bool] = mapped_column(default=False)
 
 
+class Invite(Base):
+    __tablename__ = "invites"
+
+    agent_id: Mapped[UUID] = mapped_column(ForeignKey("agents.id"), primary_key=True)
+    code_hash: Mapped[str] = mapped_column(unique=True)
+    expires_at: Mapped[datetime]
+    used_at: Mapped[datetime | None]
+
+
 class Goal(Base):
     __tablename__ = "goals"
     __table_args__ = (one_of("status", GoalStatus), one_of("decision_policy", DecisionPolicy))
