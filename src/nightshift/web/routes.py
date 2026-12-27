@@ -12,6 +12,7 @@ from nightshift.web import (
     join_pages,
     login_pages,
     screenshot_pages,
+    search_pages,
     settings_pages,
 )
 from nightshift.web.auth import CsrfProtected, OwnerOnly
@@ -39,6 +40,7 @@ def create_router(context: AppContext) -> APIRouter:
     context_pages.add_routes(private, context)
     agent_pages.add_routes(private, context)
     settings_pages.add_routes(private, context)
+    search_pages.add_routes(private, context)
 
     router = APIRouter(max_body_size=MAX_BODY_BYTES)
     router.include_router(join_pages.create_router(context))

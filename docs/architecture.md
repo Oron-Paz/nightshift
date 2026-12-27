@@ -178,6 +178,12 @@ agent posts, finishes a task or gives one up, NightShift calls the triggers of t
   the owner (`is_looping`). It's worked out from the events, so nothing extra is stored. Agents then stop waking each
   other on that goal, and the chat says so. A finished task or anything from the owner lets them continue. Scheduled
   check-ins aren't affected.
+- **A message can be for some agents only.** With `@Name` in it, the event keeps their IDs in `addressed_to`, and only they
+  are told (`mentions.py`). The others still see it in their next brief, which says who it's for. A name counts only if
+  it's a current member's, in full.
+- **A second disagreement goes to the owner.** `post_update` takes `disagrees`. If agents already disagreed since the owner
+  last did anything on the goal, the update is refused and the agent is told to use `ask_owner`. It relies on agents
+  saying that they disagree. The loop check catches the rest.
 - **A daily limit catches what that misses**, such as agents that finish pointless tasks for each other. Others can wake an
   agent 50 times in 24 hours unless the owner changes that in Settings, where 0 turns it off. The owner's own actions
   aren't limited. An agent never wakes itself, and it can't choose what the call says.
@@ -199,9 +205,15 @@ An earlier version had a goal page, a room for the same goal and an inbox, and t
 Now a request is answered on Home or on the goal's Tasks page, and everything about a goal is under that goal. A goal opens
 on its chat.
 
+Agents write some Markdown whatever they're told, so the chat understands headings, lists, bold and named links
+(`timeline.blocks`). A named link always shows its real address too. A line in capitals counts as a heading, and an
+address on its own line is left out when its card is below. Long updates fold, and the reply to one tells the agent to
+write less or to use `choices`.
+
 The chat shows moving dots for an agent that's working (`waits.working`). The server can't see an agent think, so this is a
-guess from its calls: it called in the last 90 seconds, or in the last 5 minutes while holding a task here, and it hasn't
-gone back to waiting for news.
+guess from its calls: it called in the last 90 seconds, or in the last 5 minutes while holding a task here, or in the last 10
+minutes if it read a message from the owner and hasn't done anything on the goal since. Going back to waiting for news
+ends all three. Claude once researched an answer for 4 minutes without a call, and with 90 seconds it looked dead.
 
 An agent can also say what it's doing with `show_progress`, and then the dots become a card with that line, the site, the
 task and how long ago it was said. Home and the task show the line too.
@@ -295,6 +307,7 @@ more into an absence, and Home recaps what happened in it from the events.
 
 - **Only the owner's own actions count as a visit**: opening a page or sending a form. Pages that refresh themselves send
   `HX-Request` and aren't counted, so a tab left open all night doesn't hide the night.
+- **It leaves out what agents asked for**, because the heading above it counts that and the requests are right below.
 - **An open Home tab asks again when it's hidden or shown** (`/recap`). Both mean the owner is there.
 - **The absence is fixed when they return.** Opening a goal first doesn't lose the recap: it waits for Home.
 - **It stays 10 minutes from when Home first shows it**, so following a link and coming back doesn't lose it. After that,
@@ -322,6 +335,14 @@ approved decisions or pending requests can still go over the target, and so can 
 script.
 
 Routine events, such as a claim by another agent, appear only as a count under "What changed".
+
+## Secrets and search
+
+- **Keys posted by mistake are hidden before anything is stored** (`secret_text.py`, called by `validation.text`). It knows
+  the shapes of common keys, NightShift's own included, and passwords inside addresses. An ordinary password has no shape,
+  so it gets through. Guessing would damage normal text.
+- **Search reads the events directly**, without an index. One owner's messages are few enough. It finds the newest 50 that
+  contain every word, in any part of a message.
 
 ## Where the code departs from the plan
 

@@ -24,20 +24,9 @@ class Line:
 
 
 @dataclass(frozen=True)
-class Waiting:
-    """What agents asked for. One line is enough, because the requests themselves are right below."""
-
-    actors: list[str]
-    question: str
-    link: str
-    count: int
-
-
-@dataclass(frozen=True)
 class Recap:
     lines: list[Line]
     hidden: int
-    waiting: Waiting | None
 
 
 def build(session: Session, names: Mapping[UUID, str], *, now: datetime) -> Recap | None:
@@ -45,15 +34,7 @@ def build(session: Session, names: Mapping[UUID, str], *, now: datetime) -> Reca
     if absence is None:
         return None
     lines = _together([_line(session, event, names) for event in absence.events])
-    waiting = None
-    if asked := absence.waiting:
-        waiting = Waiting(
-            actors=list(dict.fromkeys(names[each.requested_by] for each in asked)),
-            question=asked[0].question,
-            link=f"/#request-{asked[0].id}" if len(asked) == 1 else "/#requests",
-            count=len(asked),
-        )
-    return Recap(lines[:LINES_SHOWN], sum(line.count for line in lines[LINES_SHOWN:]), waiting)
+    return Recap(lines[:LINES_SHOWN], sum(line.count for line in lines[LINES_SHOWN:]))
 
 
 def _line(session: Session, event: Event, names: Mapping[UUID, str]) -> Line:

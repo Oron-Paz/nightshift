@@ -40,6 +40,7 @@ WAKE_KEY = 500
 AGENT_WAKES_PER_DAY = 50
 MAX_AGENT_WAKES_PER_DAY = 500
 LOOP_MESSAGES = 10
+DISAGREEMENTS = 1
 LOOP_WINDOW = timedelta(hours=6)
 WAKE_GAP = timedelta(seconds=10)
 LISTENING_FOR = timedelta(minutes=2)
@@ -54,9 +55,13 @@ PREVIEW_WINDOW = timedelta(hours=1)
 PREVIEW_LASTS = timedelta(days=1)
 WORKING_FOR = timedelta(seconds=90)
 WORKING_ON_TASK_FOR = timedelta(minutes=5)
+ANSWERING_FOR = timedelta(minutes=10)
 DOING_SHOWN_FOR = timedelta(minutes=5)
 LONGEST_WAIT = timedelta(days=6)
 WAIT_KEPT = timedelta(days=7)
+LONG_UPDATE = 700
+SEARCH = 100
+SEARCH_RESULTS = 50
 INVITE_LIFETIME = timedelta(minutes=30)
 AWAY_AFTER = timedelta(hours=4)
 RECAP_SHOWN_FOR = timedelta(minutes=10)

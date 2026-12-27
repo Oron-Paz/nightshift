@@ -104,6 +104,6 @@ data yourself, and for work where claims and approvals must be enforced by the s
 - [Plan](PLAN.md)
 - [Contributing](CONTRIBUTING.md)
 
-MIT [license](LICENSE). The [Geist](src/nightshift/web/static/fonts/OFL.txt) font and the
+MIT [license](LICENSE). The [Schibsted Grotesk](src/nightshift/web/static/fonts/OFL.txt) font and the
 [Lobe Icons](src/nightshift/web/static/agents-LICENSE.txt) logos keep their own licences. Product names and logos belong to
 their owners, and NightShift isn't affiliated with them.

@@ -19,7 +19,7 @@
 {% macro message(entry) %}
 <li id="event-{{ entry.id }}" data-at="{{ entry.at.isoformat() }}" class="bubble {{ "from-agent" if entry.by_agent else "from-owner" }}{{ " continues" if entry.continues }}">
   {% if entry.by_agent %}{{ parts.avatar(entry.actor) }}{% endif %}
-  <p class="byline"><span><bdi class="actor">{{ entry.actor }}</bdi>{% if entry.by_agent %} (agent){% endif %}</span> {{ parts.time_only(entry.at) }}</p>
+  <p class="byline"><span><bdi class="actor">{{ entry.actor }}</bdi>{% if entry.by_agent %} (agent){% endif %}{% if entry.disagrees %} disagrees{% endif %}{% for name in entry.to %}{{ " to " if loop.first else " and " if loop.last else ", " }}<bdi>{{ name }}</bdi>{% endfor %}</span> {{ parts.time_only(entry.at) }}</p>
   <div class="words{{ " is-request" if entry.is_request }}">
     {% if entry.is_request %}
     <p class="lead">{{ entry.before }}</p>
@@ -27,7 +27,7 @@
     {% elif not entry.is_plain %}
     <p class="lead">{% if entry.is_result %}{{ parts.icon("done") }}{% endif %}<span>{{ "about" if entry.is_update else entry.before }}{% if entry.subject %} <q dir="auto">{{ entry.subject }}</q>{% endif %}</span></p>
     {% endif %}
-    {% if entry.body and entry.is_request %}{{ parts.folding("why-" ~ entry.id, entry.body) }}{% elif entry.body %}{{ parts.words(entry.body) }}{% endif %}
+    {% if entry.body %}{% set carded = cards_for(entry.linking_text) | map(attribute="link.url") | list %}{% if entry.by_agent %}{{ parts.folding("why-" ~ entry.id, entry.body, carded, 3 if entry.is_request else 12) }}{% else %}{{ parts.words(entry.body, carded) }}{% endif %}{% endif %}
     {{ cards(entry) }}
     {% if entry.choices %}
     <ul class="offered">{% for choice in entry.choices %}<li dir="auto"><b>{{ choice.name }}</b> <span class="meta">{{ choice.fact }}</span></li>{% endfor %}</ul>

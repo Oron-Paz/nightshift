@@ -165,6 +165,26 @@ def test_lists_in_messages_are_lists(owner, make_goal, muse, post):
     assert '<p dir="auto">More soon.</p>' in page
 
 
+def test_messages_with_markdown_read_well(owner, make_goal, muse, post):
+    goal = make_goal(muse)
+    url = "https://a.example/inn"
+    post(goal, f"VENICE BEACH, LA: $373\n**$102** a <i>night</i>\n{url}\n\n## Sequoia\nSee [the inn]({url}) or 2 ** 3.")
+    page = owner.get(f"/goals/{goal.id}/chat").text
+    assert '<p class="heading" dir="auto">VENICE BEACH, LA: $373</p>' in page
+    assert '<p dir="auto"><strong>$102</strong> a &lt;i&gt;night&lt;/i&gt;</p>' in page
+    assert '<p class="heading" dir="auto">Sequoia</p>' in page
+    assert f'See the inn <a class="outside" dir="ltr" href="{url}"' in page and "or 2 ** 3." in page
+    assert page.count(f">{url}</a>") == 1
+
+
+def test_long_messages_fold(owner, make_goal, muse, post):
+    goal = make_goal(muse)
+    post(goal, "Short.")
+    assert "Read more" not in owner.get(f"/goals/{goal.id}/chat").text
+    post(goal, "One more line.\n" * 20)
+    assert "Read more" in owner.get(f"/goals/{goal.id}/chat").text
+
+
 def test_a_goal_opens_on_its_chat(owner, make_goal):
     goal = make_goal()
     assert 'id="messages"' in owner.get(f"/goals/{goal.id}").text
@@ -206,6 +226,27 @@ def test_dots_show_while_an_agent_works(owner, database, clock, muse, make_goal)
     assert not shown()
     call(waits.cancel, wait.id)
     assert not shown()
+
+
+def test_dots_stay_until_a_message_is_answered(owner, clock, make_agent, make_goal, connect):
+    muse, token = make_agent("Muse")
+    goal = make_goal(muse)
+    chat, dots = f"/goals/{goal.id}", "Muse is working"
+    agent = connect(token)
+    owner.get(chat)
+    owner.post(f"{chat}/chat", {"text": "Any other suggestions?"})
+    clock.advance(minutes=4)
+    assert dots not in text_of(owner.get(chat).text)
+    agent.ok("get_brief", goal_id=str(goal.id))
+    clock.advance(minutes=4)
+    assert dots in text_of(owner.get(chat).text)
+    agent.ok("post_update", goal_id=str(goal.id), text="Three more.")
+    clock.advance(minutes=2)
+    assert dots not in text_of(owner.get(chat).text)
+    owner.post(f"{chat}/chat", {"text": "And cheaper?"})
+    agent.ok("get_brief", goal_id=str(goal.id))
+    clock.advance(minutes=11)
+    assert dots not in text_of(owner.get(chat).text)
 
 
 def test_a_draft_is_dropped_only_after_the_message_arrived(owner, make_goal):

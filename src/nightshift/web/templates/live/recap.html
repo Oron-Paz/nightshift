@@ -20,16 +20,6 @@
     </li>
     {% endfor %}
     {% if recap.hidden %}<li class="meta">And {{ recap.hidden }} more, under your goals.</li>{% endif %}
-    {% if recap.waiting %}
-    <li>
-      <span class="recap-dot" aria-hidden="true"></span>
-      <a href="{{ recap.waiting.link }}">
-        <span class="what">{% for actor in recap.waiting.actors %}{% if not loop.first %}{{ " and " if loop.last else ", " }}{% endif %}<bdi class="actor">{{ actor }}</bdi><span class="visually-hidden"> (agent)</span>{% endfor %}{{ " " }}
-          {%- if recap.waiting.count == 1 %}needs your answer: <q dir="auto">{{ recap.waiting.question }}</q>{% else %}{{ "needs" if recap.waiting.actors | length == 1 else "need" }} {{ recap.waiting.count }} answers from you{% endif %}
-        </span>
-      </a>
-    </li>
-    {% endif %}
   </ol>
 </section>
 {% endif %}

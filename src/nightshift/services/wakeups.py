@@ -1,4 +1,5 @@
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from uuid import UUID
@@ -62,7 +63,9 @@ def by_agent(session: Session) -> dict[UUID, Wakeup]:
     return {wakeup.agent_id: wakeup for wakeup in session.scalars(select(Wakeup))}
 
 
-def start_for_goal(session: Session, goal_id: UUID, *, by: Agent | None = None, now: datetime) -> list[Ring]:
+def start_for_goal(
+    session: Session, goal_id: UUID, *, by: Agent | None = None, to: Sequence[UUID] = (), now: datetime
+) -> list[Ring]:
     query = (
         select(Wakeup, Agent)
         .join(Agent, Agent.id == Wakeup.agent_id)
@@ -77,6 +80,8 @@ def start_for_goal(session: Session, goal_id: UUID, *, by: Agent | None = None, 
         return []
     if by:
         query = query.where(Agent.id != by.id)
+    if to:
+        query = query.where(Agent.id.in_(to))
     awake = listening(session, now=now)
     rings: list[Ring] = []
     for wakeup, agent in session.execute(query):

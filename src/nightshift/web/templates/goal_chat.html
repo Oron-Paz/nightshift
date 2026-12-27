@@ -27,9 +27,12 @@
       {{ parts.csrf() }}
       {{ parts.problem("message") }}
       <label class="visually-hidden" for="message">Message to the agents</label>
-      <textarea id="message" name="text" rows="1" required maxlength="{{ limits.UPDATE_TEXT }}" placeholder="Message the agents" aria-describedby="message-hint" data-draft {% if rejected and rejected.form == "message" %}autofocus{% endif %}>
+      <textarea id="message" name="text" rows="1" required maxlength="{{ limits.UPDATE_TEXT }}" placeholder="{{ "Message all, or @ one" if members | length > 1 else "Message the agents" }}" aria-describedby="message-hint" data-draft data-mentions="mention-list" {% if rejected and rejected.form == "message" %}autofocus{% endif %}>
 {{ parts.typed("message", "text") }}</textarea>
       <button class="primary">Send</button>
+      <ul class="mention-list" id="mention-list" role="listbox" aria-label="Agents to address" hidden>
+        {% for agent in members %}<li id="mention-{{ agent.id }}" role="option" aria-selected="false" data-name="{{ agent.name }}">{{ parts.avatar(agent.name) }}<bdi>{{ agent.name }}</bdi></li>{% endfor %}
+      </ul>
       {% include "live/chat_hint.html" %}
     </form>
 </section>
