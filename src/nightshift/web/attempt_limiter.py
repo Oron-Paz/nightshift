@@ -4,12 +4,11 @@ from ipaddress import IPv6Address, ip_address, ip_network
 from math import ceil
 from threading import Lock
 
-MAX_ATTEMPTS = 5
-WINDOW = timedelta(minutes=15)
 
-
-class LoginLimiter:
-    def __init__(self) -> None:
+class AttemptLimiter:
+    def __init__(self, limit: int, window: timedelta) -> None:
+        self._limit = limit
+        self._window = window
         self._lock = Lock()
         self._attempts: defaultdict[str, list[datetime]] = defaultdict(list)
 
@@ -18,8 +17,8 @@ class LoginLimiter:
         with self._lock:
             self._forget_old(now)
             attempts = self._attempts[_network(client)]
-            if len(attempts) >= MAX_ATTEMPTS:
-                return max(1, ceil((attempts[0] + WINDOW - now) / timedelta(minutes=1)))
+            if len(attempts) >= self._limit:
+                return max(1, ceil((attempts[0] + self._window - now) / timedelta(minutes=1)))
             attempts.append(now)
             return 0
 
@@ -29,7 +28,7 @@ class LoginLimiter:
 
     def _forget_old(self, now: datetime) -> None:
         for client, attempts in list(self._attempts.items()):
-            recent = [attempt for attempt in attempts if attempt > now - WINDOW]
+            recent = [attempt for attempt in attempts if attempt > now - self._window]
             if recent:
                 self._attempts[client] = recent
             else:
