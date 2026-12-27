@@ -53,13 +53,20 @@ function separateDays(list) {
 }
 
 function addMessages(list, incoming) {
-  const messages = [...incoming.children].filter((message) => !document.getElementById(message.id));
+  const messages = [...incoming.children].filter((message) => {
+    const shown = document.getElementById(message.id);
+    return !shown || shown.matches(".is-sent");
+  });
   if (!messages.length) return;
   const scroller = list.closest(".chat-scroll");
   const height = scroller.scrollHeight;
   const wasReading = scroller.scrollTop < -NEAR_BOTTOM;
   showLocalTimes(incoming);
-  list.append(...messages);
+  for (const message of messages) {
+    const sent = document.getElementById(message.id);
+    if (sent) sent.replaceWith(message);
+    else list.append(message);
+  }
   messages.forEach((message) => htmx.process(message));
   separateDays(list);
   if (wasReading) scroller.scrollTop -= scroller.scrollHeight - height;
@@ -75,6 +82,100 @@ function keepDraft(field) {
   }
   if (!field.value) field.value = sessionStorage.getItem(key) ?? "";
   field.addEventListener("input", () => sessionStorage.setItem(key, field.value));
+}
+
+function showSending(text) {
+  const bubble = document.createElement("li");
+  bubble.className = "bubble from-owner is-sending";
+  bubble.dataset.at = new Date().toISOString();
+  const byline = document.createElement("p");
+  byline.className = "byline";
+  const actor = document.createElement("span");
+  actor.className = "actor";
+  actor.textContent = "You";
+  byline.append(actor);
+  const words = document.createElement("div");
+  words.className = "words";
+  const quote = document.createElement("blockquote");
+  quote.dir = "auto";
+  const paragraph = document.createElement("p");
+  paragraph.textContent = text;
+  quote.append(paragraph);
+  words.append(quote);
+  bubble.append(byline, words);
+  const list = document.getElementById("messages");
+  document.getElementById("seen").textContent = "";
+  list.append(bubble);
+  separateDays(list);
+  list.closest(".chat-scroll").scrollTop = 0;
+  return bubble;
+}
+
+function post(form, button) {
+  const action = button?.getAttribute("formaction") ?? form.getAttribute("action");
+  const headers = { Accept: "application/json" };
+  const body = new FormData(form, button);
+  return fetch(action, { method: "POST", body, headers, redirect: "manual" }).catch(() => null);
+}
+
+function recover(form, button, response) {
+  if (response) {
+    form.dataset.plain = "";
+    form.requestSubmit(button);
+    return;
+  }
+  const problem = document.createElement("p");
+  problem.className = "problem";
+  problem.setAttribute("role", "alert");
+  problem.textContent = "Not sent, because NightShift couldn't be reached. Check your connection, then send it again.";
+  document.querySelector(".composer").prepend(problem);
+}
+
+async function showMessage(sending, text) {
+  const bubble = showSending(text.trim());
+  const response = await sending;
+  const saved = response?.ok && (await response.json().catch(() => null));
+  if (!saved) {
+    bubble.remove();
+    return false;
+  }
+  const id = `event-${saved.id}`;
+  if (document.getElementById(id)) bubble.remove();
+  else bubble.id = id;
+  bubble.classList.replace("is-sending", "is-sent");
+  return true;
+}
+
+async function sendTyped(form) {
+  const field = form.elements.text;
+  const text = field.value;
+  const sending = post(form);
+  field.value = field.defaultValue = "";
+  field.focus();
+  if (await showMessage(sending, text)) {
+    const key = `draft:${form.action}`;
+    if (field.value) sessionStorage.setItem(key, field.value);
+    else sessionStorage.removeItem(key);
+    htmx.trigger("#chat-poll", "sent");
+    return;
+  }
+  field.value = [text, field.value].filter(Boolean).join("\n");
+  field.dispatchEvent(new Event("input"));
+  recover(form, undefined, await sending);
+}
+
+async function sendReply(form, button) {
+  const sending = post(form, button);
+  form.hidden = true;
+  form.closest(".chat-scroll").focus({ preventScroll: true });
+  const saved =
+    button.name === "text" ? await showMessage(sending, button.value) : (await sending)?.type === "opaqueredirect";
+  if (saved) {
+    htmx.trigger("#chat-poll", "sent");
+    return;
+  }
+  form.hidden = false;
+  recover(form, button, await sending);
 }
 
 function offerMentions(field) {
@@ -220,7 +321,10 @@ document.addEventListener("htmx:afterSwap", () => {
 });
 
 document.addEventListener("htmx:load", (event) => {
-  if (event.detail.elt.querySelectorAll) showCopyButtons(event.detail.elt);
+  if (event.detail.elt.querySelectorAll) {
+    showCopyButtons(event.detail.elt);
+    showLocalTimes(event.detail.elt);
+  }
   const list = event.detail.elt.closest?.("#messages");
   if (!list) return;
   showLocalTimes(list);
@@ -249,6 +353,15 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     if (!event.repeat) event.target.form.requestSubmit();
   }
+});
+
+document.addEventListener("submit", (event) => {
+  const form = event.target;
+  if (!form.matches(".composer, .replies") || "plain" in form.dataset || !document.getElementById("chat-poll")) return;
+  event.preventDefault();
+  document.querySelector(".composer .problem")?.remove();
+  if (form.matches(".composer")) sendTyped(form);
+  else sendReply(form, event.submitter);
 });
 
 document.addEventListener("click", (event) => {

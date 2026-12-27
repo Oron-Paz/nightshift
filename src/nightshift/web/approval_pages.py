@@ -1,3 +1,4 @@
+from dataclasses import replace
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -8,22 +9,28 @@ from nightshift.context import AppContext
 from nightshift.errors import NightshiftError
 from nightshift.models import Approval
 from nightshift.services import approvals, wakeups
+from nightshift.web.chat_pages import chat_page
 from nightshift.web.forms import FormText, Rejected, redirect, rejected
 from nightshift.web.goal_pages import goal_page
 from nightshift.web.home_pages import home_page
 
-Back = Annotated[Literal["goal", "home"], Form()]
+Back = Annotated[Literal["goal", "home", "chat"], Form()]
 
 
 def add_routes(router: APIRouter, context: AppContext) -> None:
     def refuse(request: Request, approval_id: UUID, back: str, problem: Rejected) -> Response:
         with context.database.transaction() as session:
             approval = session.get(Approval, approval_id)
+            if approval and back == "chat":
+                problem = replace(problem, form="message")
+                return chat_page(context, request, session, approval.goal_id, rejected=problem)
             if approval and back == "goal":
                 return goal_page(context, request, session, approval.goal_id, rejected=problem)
             return home_page(context, request, session, rejected=problem)
 
     def finished(request: Request, approval: Approval, back: str, notice: str) -> Response:
+        if back == "chat":
+            return redirect(request, f"/goals/{approval.goal_id}/chat")
         return redirect(request, f"/goals/{approval.goal_id}/tasks" if back == "goal" else "/", notice)
 
     @router.post("/approvals/{approval_id:uuid}/decision")

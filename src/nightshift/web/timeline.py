@@ -7,6 +7,7 @@ from uuid import UUID
 
 from nightshift import links
 from nightshift.models import ActorType, Event, EventType
+from nightshift.services import mentions
 
 CONTINUES_WITHIN = timedelta(minutes=10)
 SHORTEST_RUN = 4
@@ -96,8 +97,16 @@ class Entry:
         return self.type in VERDICTS
 
     @property
+    def is_reply(self) -> bool:
+        return self.is_update and bool(self.request)
+
+    @property
     def is_question(self) -> bool:
-        return self.type in QUESTIONS
+        return self.type in QUESTIONS or self.is_reply
+
+    @property
+    def asks(self) -> bool:
+        return self.type == EventType.QUESTION_ASKED
 
     @property
     def is_minor(self) -> bool:
@@ -223,7 +232,7 @@ def _entry(event: Event, names: Mapping[UUID, str]) -> Entry:
         by_agent=by_agent,
         request=event.payload.get("decision_id") or event.payload.get("approval_id") or "",
         choices=event.payload.get("choices") or [],
-        to=[names.get(UUID(agent_id), "a removed agent") for agent_id in event.payload.get("addressed_to", [])],
+        to=[names.get(agent_id, "a removed agent") for agent_id in mentions.addressed(event)],
         disagrees="disagrees" in event.payload,
         continues=False,
         **sentence,

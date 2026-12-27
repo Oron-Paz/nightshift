@@ -16,7 +16,7 @@ from nightshift.mcp_server.calls import Calls
 from nightshift.models import Agent, DecisionStatus, NoteKind, Task
 from nightshift.quoting import UNTRUSTED_NOTICE, quote, quote_owner
 from nightshift.screenshots import MAX_BYTES
-from nightshift.services import activity, approvals, notes, tasks, updates
+from nightshift.services import activity, approvals, mentions, notes, tasks, updates
 from nightshift.services.approvals import Choice
 
 READS = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
@@ -210,8 +210,8 @@ def register(mcp: MCPServer, context: AppContext) -> None:
             goal, task = _goal_id(goal_id), _task_id(task_id) if task_id else None
 
             def post() -> str:
-                addressed = updates.post(call.session, call.agent, goal, text, task, disagrees=disagrees, now=call.now)
-                call.wake_others(goal, to=addressed)
+                update = updates.post(call.session, call.agent, goal, text, task, disagrees=disagrees, now=call.now)
+                call.wake_others(goal, to=mentions.addressed(update))
                 if len(text) > limits.LONG_UPDATE:
                     return TOO_LONG_TO_READ
                 if task:

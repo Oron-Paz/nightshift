@@ -5,9 +5,11 @@
 <div class="page-head"><h1>Search</h1></div>
 <form class="search" action="/search" role="search">
   <label class="visually-hidden" for="q">Words in a message</label>
-  <input id="q" name="q" type="search" value="{{ wanted }}" maxlength="{{ limits.SEARCH }}" placeholder="Words in a message" autocomplete="off" {% if not wanted %}autofocus{% endif %}>
-  <button class="primary">Search</button>
+  <input id="q" name="q" type="search" value="{{ wanted }}" maxlength="{{ limits.SEARCH }}" placeholder="Words in a message" autocomplete="off" autofocus
+    hx-get="/search" hx-trigger="input changed delay:150ms, search" hx-select="#results" hx-target="#results" hx-swap="outerHTML" hx-replace-url="true" hx-sync="this:replace">
+  <noscript><button class="primary">Search</button></noscript>
 </form>
+<div id="results">
 {% if found %}
 <p class="meta" role="status">{% if found | length == limits.SEARCH_RESULTS %}The newest {{ found | length }} messages{% else %}{{ found | length }} {{ "message" if found | length == 1 else "messages" }}{% endif %}</p>
 <ol class="found">
@@ -25,6 +27,7 @@
   {% endfor %}
 </ol>
 {% elif wanted %}
-<p class="empty" role="status">No message has all of those words. Try fewer words, or part of one.</p>
+<p class="empty" role="status">No message matches. Try fewer words, or part of one.</p>
 {% endif %}
+</div>
 {% endblock %}

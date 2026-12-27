@@ -18,19 +18,19 @@ def record(
     now: datetime,
     agent: Agent | None = None,
     system: bool = False,
-) -> None:
+) -> Event:
     actor = ActorType.SYSTEM if system else ActorType.AGENT if agent else ActorType.OWNER
-    session.add(
-        Event(
-            goal_id=goal_id,
-            actor_type=actor,
-            actor_id=agent.id if agent else None,
-            type=type,
-            payload=payload,
-            created_at=now,
-        )
+    event = Event(
+        goal_id=goal_id,
+        actor_type=actor,
+        actor_id=agent.id if agent else None,
+        type=type,
+        payload=payload,
+        created_at=now,
     )
+    session.add(event)
     session.flush()
+    return event
 
 
 def get(session: Session, goal_id: UUID, event_id: int) -> Event:
