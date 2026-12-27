@@ -10,7 +10,7 @@ from nightshift import waking
 from nightshift.context import AppContext
 from nightshift.errors import NightshiftError
 from nightshift.models import Event
-from nightshift.services import agents, approvals, events, goals, previews, updates, waits, wakeups
+from nightshift.services import activity, agents, approvals, events, goals, previews, updates, waits, wakeups
 from nightshift.web import timeline
 from nightshift.web.forms import FormText, Rejected, redirect, rejected
 from nightshift.web.templating import render_page
@@ -47,6 +47,11 @@ def chat_page(
     goal = goals.get(session, goal_id)
     working = waits.working(session, goal, now=context.now())
     working_key = ",".join(str(agent.id) for agent in working)
+    doing = activity.lines(session, goal_id, now=context.now())
+    screenshots = {
+        agent_id: context.screenshots.of(agent_id, goal_id, said_at=line.said_at, now=context.now())
+        for agent_id, line in doing.items()
+    }
     return render_page(
         request,
         session,
@@ -56,6 +61,8 @@ def chat_page(
         tab="chat",
         goal=goal,
         working=working,
+        doing=doing,
+        screenshots=screenshots,
         working_key=working_key,
         working_changed=working_key != shown_working,
         has_members=bool(members),

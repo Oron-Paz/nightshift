@@ -31,11 +31,15 @@ def lock_goal(session: Session, goal_id: UUID) -> Goal:
     return goal
 
 
+def require_active(goal: Goal) -> None:
+    if goal.status != GoalStatus.ACTIVE:
+        raise Conflict(f"This goal is {goal.status}, so it isn't accepting changes. Stop working on it for now.")
+
+
 def lock_for_agent_write(session: Session, agent: Agent, goal_id: UUID, *, message: str = GOAL_NOT_FOUND) -> Goal:
     membership(session, agent, goal_id, message=message)
     goal = lock_goal(session, goal_id)
     member = membership(session, agent, goal_id, message=message)
-    if goal.status != GoalStatus.ACTIVE:
-        raise Conflict(f"This goal is {goal.status}, so it isn't accepting changes. Stop working on it for now.")
+    require_active(goal)
     member.last_event_seen = max(member.last_event_seen, member.last_event_offered)
     return goal

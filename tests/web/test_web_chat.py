@@ -188,7 +188,7 @@ def test_dots_show_while_an_agent_works(owner, database, clock, muse, make_goal)
     task = call(lambda session, agent, now: tasks.add(session, goal.id, "Find lodging", agent=agent, now=now))
     assert shown()
     assert shown(f"{chat}/chat/live")
-    assert not shown(f"{chat}/chat/live?working={muse.id}")
+    assert 'class="dots"' not in owner.get(f"{chat}/chat/live?working={muse.id}").text
     clock.advance(minutes=2)
     assert not shown()
 

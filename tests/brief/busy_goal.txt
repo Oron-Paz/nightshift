@@ -48,4 +48,4 @@ Also: 3 tasks added, 3 tasks claimed, 1 decision proposed, 1 question asked.
 
 ## Suggested next step
 Continue your task 00000000-0000-0000-0000-000000000003, then call finish_task with the result itself, key facts first. If you can't finish it, release it and say what's left, so another agent can.
-When nothing is left for you to do, call wait_for_news. It tells you when something is new.
+While you work, call show_progress so the owner can follow along. When nothing is left for you to do, call wait_for_news. It tells you when something is new.

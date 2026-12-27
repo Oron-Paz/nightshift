@@ -568,6 +568,10 @@ fieldset > .blank {
   gap: 0 1rem;
 }
 
+.task-now {
+  margin-top: 0.25rem;
+}
+
 .tasks li > :is(.said, .own-words) {
   margin-top: 0.35rem;
   color: var(--muted);

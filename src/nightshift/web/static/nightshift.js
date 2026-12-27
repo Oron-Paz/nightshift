@@ -134,13 +134,14 @@ document.addEventListener("htmx:oobBeforeSwap", (event) => {
     addMessages(target, fragment);
     return;
   }
-  const unchanged = target.id === "announcer" && target.textContent.trim() === fragment.textContent.trim();
-  if (unchanged || isBusy(target)) {
+  const said = target.id === "announcer" && target.textContent.trim() === fragment.textContent.trim();
+  if (said || isBusy(target)) {
     event.detail.shouldSwap = false;
     return;
   }
   keepOpen(target, fragment);
   showLocalTimes(fragment);
+  if (target.isEqualNode(fragment.firstElementChild)) event.detail.shouldSwap = false;
 });
 
 let heightBefore = 0;

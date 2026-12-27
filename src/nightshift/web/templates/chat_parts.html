@@ -65,3 +65,33 @@
   </details>
 </li>
 {% endmacro %}
+
+{% macro doing_now(agent, oob=false) %}
+{% set line = doing.get(agent.id) %}
+<div class="doing" id="doing-{{ agent.id }}" {% if oob %}hx-swap-oob="true"{% endif %}>
+  {% if line %}
+  <p class="meta"><bdi class="actor">{{ agent.name }}</bdi> (agent)</p>
+  <p class="line" dir="auto">{{ line.text }}</p>
+  {% if line.task %}<p class="meta" dir="auto">{{ line.task.title }}</p>{% endif %}
+  {% if line.site %}<p class="site"><span>{{ line.site }}</span>{% if line.link %}<a class="button" href="{{ line.link }}" target="_blank" rel="noopener noreferrer">Open site</a>{% endif %}</p>{% endif %}
+  {% else %}
+  <p><bdi>{{ agent.name }}</bdi> is working</p>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% macro said_when(agent, oob=false) %}
+{% set line = doing.get(agent.id) %}
+<p class="said-when" id="said-when-{{ agent.id }}" aria-live="off" {% if oob %}hx-swap-oob="true"{% endif %}>{% if line %}{{ parts.ago(line.said_at) }}{% endif %}</p>
+{% endmacro %}
+
+{% macro screenshot_from(agent, oob=false) %}
+{% set shot = screenshots.get(agent.id) %}
+<div class="screenshot" id="screenshot-{{ agent.id }}" aria-live="off" {% if oob %}hx-swap-oob="true"{% endif %}>
+  {% if shot %}
+  {% set address = "/goals/" ~ goal.id ~ "/agents/" ~ agent.id ~ "/screenshot?at=" ~ shot.taken_at.timestamp() %}
+  <a href="{{ address }}" target="_blank" rel="noopener"><img src="{{ address }}" width="{{ shot.picture.width }}" height="{{ shot.picture.height }}" alt="Screenshot from {{ agent.name }} (agent)"></a>
+  <p class="meta">Screenshot from {{ parts.time_only(shot.taken_at) }}</p>
+  {% endif %}
+</div>
+{% endmacro %}

@@ -190,6 +190,19 @@ class Task(Base):
     created_at: Mapped[datetime]
 
 
+class Activity(Base):
+    """What an agent says it's doing right now. One row for each agent, replaced each time."""
+
+    __tablename__ = "activities"
+
+    agent_id: Mapped[UUID] = mapped_column(ForeignKey("agents.id"), primary_key=True)
+    goal_id: Mapped[UUID] = mapped_column(ForeignKey("goals.id"))
+    task_id: Mapped[UUID | None] = mapped_column(ForeignKey("tasks.id"))
+    text: Mapped[str]
+    page: Mapped[str | None]
+    said_at: Mapped[datetime]
+
+
 class Decision(Base):
     __tablename__ = "decisions"
     __table_args__ = (one_of("status", DecisionStatus),)
