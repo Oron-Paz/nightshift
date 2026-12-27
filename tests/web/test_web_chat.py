@@ -1,5 +1,6 @@
 import html
 import re
+from urllib.parse import quote
 
 import pytest
 
@@ -204,3 +205,14 @@ def test_dots_show_while_an_agent_works(owner, database, clock, muse, make_goal)
     assert not shown()
     call(waits.cancel, wait.id)
     assert not shown()
+
+
+def test_a_draft_is_dropped_only_after_the_message_arrived(owner, make_goal):
+    chat = f"/goals/{make_goal().id}/chat"
+    owner.get(chat)
+    sent = owner.post(chat, {"text": "Two nights only."}, follow_redirects=False)
+    assert sent.headers["location"] == f"{chat}?sent=1"
+    owner.client.cookies.clear()
+    referer = {"Referer": f"http://testserver{chat}"}
+    expired = owner.post(chat, {"text": "Lost?"}, headers=referer, follow_redirects=False)
+    assert expired.headers["location"] == f"/login?next={quote(chat, safe='')}"

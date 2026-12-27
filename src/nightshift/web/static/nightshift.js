@@ -66,9 +66,14 @@ function addMessages(list, incoming) {
 
 function keepDraft(field) {
   const key = `draft:${field.form.action}`;
+  const here = new URL(location.href);
+  if (here.searchParams.has("sent")) {
+    sessionStorage.removeItem(key);
+    here.searchParams.delete("sent");
+    history.replaceState(null, "", here);
+  }
   if (!field.value) field.value = sessionStorage.getItem(key) ?? "";
   field.addEventListener("input", () => sessionStorage.setItem(key, field.value));
-  field.form.addEventListener("submit", () => sessionStorage.removeItem(key));
 }
 
 function showCopyButtons(root) {
