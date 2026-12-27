@@ -129,7 +129,7 @@ def test_several_things_become_few_lines(owner, database, clock, team, make_goal
     recap = owner.get("/").text.split(HEADING)[1].split("</section>")[0]
     assert "finished 7 tasks" in recap
     assert 'decided on <q dir="auto">Use five papers</q>' in recap
-    assert "needs 2 answers from you" in recap
+    assert "</span> needs 2 answers from you" in recap
     assert recap.count("<li>") == 3
     owner.post(f"/approvals/{questions[0].id}/answer", {"typed": "Yes"})
     assert "needs your answer: " in owner.get("/").text

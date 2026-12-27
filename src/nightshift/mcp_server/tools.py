@@ -322,8 +322,8 @@ def register(mcp: MCPServer, context: AppContext) -> None:
             list[Choice] | None,
             WithJsonSchema(CHOICES_SCHEMA),
             _described(
-                f"Optional. When there's a real choice, {limits.FEWEST_CHOICES} to {limits.MOST_CHOICES} options, shown "
-                "side by side for the owner to pick from. Set recommended on exactly one."
+                f"Optional. When there's a real choice, {limits.FEWEST_CHOICES} to {limits.MOST_CHOICES} options "
+                "for the owner to pick from, shown side by side. Set recommended on exactly one."
             ),
         ] = None,
         idempotency_key: IdempotencyKey = None,

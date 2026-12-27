@@ -12,9 +12,19 @@
   background: var(--subtle);
 }
 
+.recap.latest ol {
+  gap: 0.25rem;
+  margin-top: 0.4rem;
+}
+
+.recap .avatar {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
 .recap li.meta {
   display: block;
-  padding-left: 2.5rem;
+  padding-left: 2.25rem;
 }
 
 .recap li a {
@@ -25,7 +35,7 @@
 .recap-dot {
   width: 0.5rem;
   height: 0.5rem;
-  margin-inline: 0.625rem;
+  margin-inline: 0.5rem;
   border-radius: 50%;
   background: var(--attention-fill);
 }
@@ -549,7 +559,7 @@ fieldset > .blank {
 }
 
 @container (min-width: 26rem) {
-  .picks:not(:has(> :nth-of-type(3))) > .pick:not(.is-recommended) .pick-words {
+  .picks:has(> .is-recommended:nth-of-type(-n + 2)) > .pick:nth-of-type(-n + 2):not(.is-recommended) .pick-words {
     padding-top: calc(0.75rem + 1.55 * var(--caption));
   }
 
@@ -862,6 +872,12 @@ fieldset > .blank {
 }
 
 @media (min-width: 40rem) {
+  .recap a {
+    grid-template-columns: auto minmax(8rem, 1fr);
+    align-items: center;
+    gap: 0.75rem;
+  }
+
   .choices {
     grid-template-columns: 1fr 1fr;
   }
