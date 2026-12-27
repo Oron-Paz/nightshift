@@ -142,6 +142,7 @@ class Wait(Base):
     finished_at: Mapped[datetime | None]
     reply: Mapped[str]
     woken_by_agent: Mapped[bool] = mapped_column(default=False)
+    held: Mapped[bool] = mapped_column(default=False)
 
 
 class Goal(Base):

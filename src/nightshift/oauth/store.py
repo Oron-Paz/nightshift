@@ -21,6 +21,7 @@ REQUEST_LIFETIME = timedelta(minutes=10)
 CODE_LIFETIME = timedelta(minutes=5)
 ACCESS_LIFETIME = timedelta(hours=1)
 REFRESH_LIFETIME = timedelta(days=30)
+REFRESH_RETRY = timedelta(minutes=1)
 
 MAX_UNUSED_CLIENTS = 100
 UNUSED_CLIENT_LIFETIME = timedelta(days=7)
@@ -165,7 +166,7 @@ def _usable_grant(
     grant = session.scalar(query.execution_options(populate_existing=True))
     if agent is None or agent.revoked_at or grant is None:
         return None
-    if grant.used_at:
+    if grant.used_at and not _answer_was_lost(session, grant, now=now):
         _delete_family(session, grant.family_id)
         return None
     if grant.expires_at <= now or grant.data["resource"] != resource:
@@ -173,8 +174,24 @@ def _usable_grant(
     return grant
 
 
+def _answer_was_lost(session: Session, grant: OAuthGrant, *, now: datetime) -> bool:
+    """Whether the app may ask again, because the tokens it was given a moment ago were never used to refresh."""
+    if grant.kind != GrantKind.REFRESH or grant.used_at is None or now - grant.used_at > REFRESH_RETRY:
+        return False
+    moved_on = select(OAuthGrant.secret_hash).where(
+        OAuthGrant.family_id == grant.family_id,
+        OAuthGrant.kind == GrantKind.REFRESH,
+        OAuthGrant.secret_hash != grant.secret_hash,
+        OAuthGrant.used_at >= grant.used_at,
+    )
+    return session.scalar(moved_on.limit(1)) is None
+
+
 def _exchange(session: Session, grant: OAuthGrant, *, now: datetime) -> Tokens:
-    grant.used_at = now
+    if grant.used_at:
+        unused = (OAuthGrant.family_id == grant.family_id, OAuthGrant.used_at.is_(None))
+        session.execute(delete(OAuthGrant).where(*unused))
+    grant.used_at = grant.used_at or now
     session.flush()
     session.execute(delete(OAuthGrant).where(OAuthGrant.agent_id == grant.agent_id, OAuthGrant.expires_at <= now))
     data = {"resource": grant.data["resource"]}

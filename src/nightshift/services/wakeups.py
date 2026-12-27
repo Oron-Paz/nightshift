@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from uuid import UUID
 
 from pydantic import SecretStr
-from sqlalchemy import func, or_, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.orm import Session
 
 from nightshift import limits, outbound, vault
@@ -129,8 +129,11 @@ def agent_wakes_left(session: Session, agent_id: UUID, *, now: datetime) -> bool
 
 
 def listening(session: Session, *, now: datetime) -> set[UUID]:
-    fresh = (Wait.status == WaitStatus.WORKING, Wait.last_polled_at > now - limits.LISTENING_FOR)
-    return set(session.scalars(select(Wait.agent_id).where(*fresh)))
+    return set(session.scalars(select(Wait.agent_id).where(*still_listening(now))))
+
+
+def still_listening(now: datetime) -> tuple[ColumnElement[bool], ...]:
+    return Wait.status == WaitStatus.WORKING, Wait.last_polled_at > now - limits.LISTENING_FOR
 
 
 def _spend_agent_wake(session: Session, wakeup: Wakeup, now: datetime) -> bool:

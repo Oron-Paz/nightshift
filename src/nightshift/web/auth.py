@@ -68,7 +68,7 @@ def require_owner(request: Request) -> None:
 def _page_path(request: Request) -> str:
     if request.headers.get("hx-request"):
         return _path_and_query(request.headers.get("hx-current-url", HOME))
-    return _path_and_query(str(request.url)) if request.method in SAFE_METHODS else HOME
+    return _path_and_query(str(request.url) if request.method in SAFE_METHODS else request.headers.get("referer", HOME))
 
 
 def _path_and_query(url: str) -> str:

@@ -126,7 +126,9 @@ a finished task or a given-up task from another agent, that the agent's last bri
   protocol. Checks slow to every 30 seconds after 10 minutes, so an answer can take that long to start.
 - **Other apps** get the answer within 45 seconds, whether or not there's news.
 - **One wait at a time for each agent.** Without this, every scheduled check-in would add another wait, and one message would
-  start several runs. A wait that nobody has checked for 2 minutes can be replaced.
+  start several runs. A wait that nobody has checked for 2 minutes can be replaced. A 45-second answer is different: a new
+  call takes over from the old one at once. An app that gave up early, or lost its call when NightShift restarted, would
+  otherwise be told to stop although nobody was listening.
 - **A wait is a row in `waits`**, so it survives a restart, and checking it twice gives the same answer. It belongs to one
   agent, and another agent that asks about it is told it doesn't exist.
 - **It ends after 6 days**, because Claude stops following a task after 7.
@@ -219,8 +221,13 @@ The app sends the owner to a consent page. The owner logs in, chooses which agen
 gets a token for that agent only. OAuth is another way to prove which agent is calling, and gives no extra rights.
 
 - Access tokens last 1 hour. Refresh tokens last 30 days and work once. Using one twice ends that connection.
+  The exception: within a minute, and only while the new refresh token hasn't been used, the app may ask again. The Mac
+  can fall asleep between giving out the tokens and the app receiving them, and the agent would otherwise be locked out
+  until the owner connects it again. The repeated answer replaces the lost one, so only one pair of tokens ever works.
 - All tokens and codes are stored as hashes.
 - PKCE with S256 is required.
 - Replacing an agent's token or revoking the agent also ends its OAuth connections.
-- Apps can register themselves or use a metadata document URL. NightShift fetches that document only from public IPv4
-  addresses, without redirects, and with limits on size and time.
+- Apps can register themselves, up to 20 times an hour from one network address, or use a metadata document URL. There
+  can be 100 unused registrations, and without the hourly limit one stranger could fill them and keep the owner from
+  connecting anything. NightShift fetches the document only from public IPv4 addresses, without redirects, and with
+  limits on size and time.

@@ -1,4 +1,5 @@
 from collections.abc import Callable, Sequence
+from functools import partial
 from typing import Any
 from uuid import UUID
 
@@ -89,7 +90,7 @@ class Waiting(Extension):
         return {"resultType": "task", **_described(wait)}
 
     async def wait_for_news(self) -> str:
-        wait = await anyio.to_thread.run_sync(self._start)
+        wait = await anyio.to_thread.run_sync(partial(self._start, held=True))
         with anyio.move_on_after(HOLD_SECONDS):
             while wait.status == WaitStatus.WORKING:
                 await anyio.sleep(HOLD_CHECK_SECONDS)
@@ -125,9 +126,9 @@ class Waiting(Extension):
         except (ValueError, ToolError) as error:
             raise MCPError(code=INVALID_PARAMS, message="Failed to retrieve task: Task not found") from error
 
-    def _start(self) -> Wait:
+    def _start(self, *, held: bool = False) -> Wait:
         with self._calls.begin() as call:
-            return waits.start(call.session, call.agent, now=call.now)
+            return waits.start(call.session, call.agent, held=held, now=call.now)
 
     def _with_wait(self, action: Callable[..., Wait], wait_id: UUID) -> Wait:
         with self._calls.begin() as call:

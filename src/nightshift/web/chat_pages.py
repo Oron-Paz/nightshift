@@ -127,4 +127,4 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
             with context.database.transaction() as session:
                 return chat_page(context, request, session, goal_id, rejected=rejected("message", error, text=text))
         waking.ring_later(context, background, rings)
-        return redirect(request, f"/goals/{goal_id}/chat")
+        return redirect(request, f"/goals/{goal_id}/chat?sent=1")

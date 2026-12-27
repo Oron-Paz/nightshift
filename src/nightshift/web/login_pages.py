@@ -1,3 +1,4 @@
+from datetime import timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Form, Request, Response
@@ -5,12 +6,15 @@ from fastapi.responses import RedirectResponse
 
 from nightshift.context import AppContext
 from nightshift.web import auth
-from nightshift.web.login_limiter import LoginLimiter
+from nightshift.web.attempt_limiter import AttemptLimiter
 from nightshift.web.templating import render
+
+MAX_ATTEMPTS = 5
+WINDOW = timedelta(minutes=15)
 
 
 def add_routes(router: APIRouter, context: AppContext) -> None:
-    limiter = LoginLimiter()
+    limiter = AttemptLimiter(MAX_ATTEMPTS, WINDOW)
 
     @router.get("/login")
     def login_form(request: Request, next: str = auth.HOME) -> Response:
