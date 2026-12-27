@@ -12,7 +12,7 @@ from nightshift.services import wakeups
 WAKING = (EventType.UPDATE_POSTED, EventType.TASK_DONE, EventType.TASK_RELEASED)
 ALREADY_LISTENING = "You're already waiting for news in another chat or run. Stop here. That one will be told."
 STILL_QUIET = (
-    "Nothing new for days. If you still work on Nightshift goals, call wait_for_news again. Otherwise stop here."
+    "Nothing new for days. If you still work on NightShift goals, call wait_for_news again. Otherwise stop here."
 )
 
 

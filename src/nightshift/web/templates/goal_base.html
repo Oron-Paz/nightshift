@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% import "parts.html" as parts with context %}
-{% block title %}{{ goal.title }}, Nightshift{% endblock %}
+{% block title %}{{ goal.title }}, NightShift{% endblock %}
 {% macro change_status(status, label, class="") %}
 <form method="post" action="/goals/{{ goal.id }}/status">{{ parts.csrf() }}<input type="hidden" name="status" value="{{ status }}"><button class="{{ class }}">{{ label }}</button></form>
 {% endmacro %}

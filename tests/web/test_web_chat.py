@@ -108,7 +108,7 @@ def test_automatic_approvals_are_not_shown_as_someone_talking(owner, database, c
     with database.transaction() as session:
         approvals.propose_decision(session, muse, goal.id, "Take the bus", "Cheap.", now=clock())
     page = owner.get(f"/goals/{goal.id}/chat").text
-    assert re.search(r'class="routine"><span><bdi>Nightshift</bdi>\s*approved', page)
+    assert re.search(r'class="routine"><span><bdi>NightShift</bdi>\s*approved', page)
 
 
 def test_requests_say_whether_they_still_need_the_owner(owner, database, clock, make_goal, muse):

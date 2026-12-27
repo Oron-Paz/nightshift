@@ -137,8 +137,8 @@ a finished task or a given-up task from another agent, that the agent's last bri
 This is for apps that can't wait for news. An agent that's waiting isn't also woken this way.
 
 An agent can have one wake-up: the address of its own trigger and the key for it. When the owner posts in a goal's chat,
-answers a question or decides on a proposal, Nightshift calls the trigger of each agent on that active goal. When an
-agent posts, finishes a task or gives one up, Nightshift calls the triggers of the other agents on the goal.
+answers a question or decides on a proposal, NightShift calls the trigger of each agent on that active goal. When an
+agent posts, finishes a task or gives one up, NightShift calls the triggers of the other agents on the goal.
 
 - **The call says only that something is new.** It never includes the message, the goal or an ID. The agent reads the rest
   with `get_brief`, which keeps the normal access checks.
@@ -216,5 +216,5 @@ gets a token for that agent only. OAuth is another way to prove which agent is c
 - All tokens and codes are stored as hashes.
 - PKCE with S256 is required.
 - Replacing an agent's token or revoking the agent also ends its OAuth connections.
-- Apps can register themselves or use a metadata document URL. Nightshift fetches that document only from public IPv4
+- Apps can register themselves or use a metadata document URL. NightShift fetches that document only from public IPv4
   addresses, without redirects, and with limits on size and time.

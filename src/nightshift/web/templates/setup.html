@@ -3,7 +3,7 @@
   <li>{{ kind.find }}{{ parts.way(kind) }}</li>
   <li>{{ parts.copyable("url-" ~ agent.id, "Paste this as the server address", mcp_url) }}</li>
   {% for step in kind.sign_in %}<li>{{ step }}{% if loop.first and kind.needs_token and not token %} <span class="hint">The token was shown when you created the agent. If you don't have it, choose New token from the menu beside Connect.</span>{% endif %}</li>{% endfor %}
-  <li>{{ parts.copyable("test-" ~ agent.id, "Check that it works by asking", "Call get_brief on Nightshift and show me what it returned.") }}</li>
+  <li>{{ parts.copyable("test-" ~ agent.id, "Check that it works by asking", "Call get_brief on NightShift and show me what it returned.") }}</li>
   <li>{{ parts.copyable("instruction-" ~ agent.id, "Ask it to do this on a schedule, so it keeps coming back", instruction) }}</li>
 </ol>
-{% if kind.wake %}<p class="hint">If it doesn't notice your messages, <a href="/agents/{{ agent.id }}/wake">let Nightshift wake it</a>.</p>{% endif %}
+{% if kind.wake %}<p class="hint">If it doesn't notice your messages, <a href="/agents/{{ agent.id }}/wake">let NightShift wake it</a>.</p>{% endif %}

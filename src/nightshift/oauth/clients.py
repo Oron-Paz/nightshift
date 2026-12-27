@@ -41,7 +41,7 @@ def parse_document(body: bytes, url: str) -> dict[str, Any]:
         raise Invalid("The app's metadata document names a different client_id.")
     methods = metadata.token_endpoint_auth_methods_supported or [metadata.token_endpoint_auth_method or "none"]
     if "none" not in methods:
-        raise Invalid("The app requires a sign-in method Nightshift doesn't support.")
+        raise Invalid("The app requires a sign-in method NightShift doesn't support.")
     return _stored(metadata, "none")
 
 

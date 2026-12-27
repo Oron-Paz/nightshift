@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}Log in, Nightshift{% endblock %}
+{% block title %}Log in, NightShift{% endblock %}
 {% block content %}
 <div class="login">
   <img src="/static/icon.svg" alt="" width="40" height="40">
-  <h1>Log in to Nightshift</h1>
+  <h1>Log in to NightShift</h1>
   <form class="stack" method="post" action="/login">
     {{ parts.csrf() }}
     <input type="hidden" name="next" value="{{ next }}">

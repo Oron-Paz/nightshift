@@ -33,7 +33,7 @@ class Ring:
 def save(session: Session, agent_id: UUID, url: str, key: str, *, secret: SecretStr, now: datetime) -> Wakeup:
     agent = agents.get(session, agent_id)
     if agent.revoked_at or agent.kind not in (CLAUDE, GROK):
-        raise Conflict("Nightshift can't wake this agent.")
+        raise Conflict("NightShift can't wake this agent.")
     url = url.strip()
     outbound.split_url(url, WRONG_ADDRESS)
     if agent.kind == CLAUDE and not CLAUDE_ADDRESS.fullmatch(url):

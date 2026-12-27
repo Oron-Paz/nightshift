@@ -17,7 +17,7 @@ def test_arguments_cannot_change_who_is_calling(mallory, muse, goal, history, na
 
 
 @pytest.mark.parametrize(
-    "name", ["X-Agent-Id", "X-Agent", "X-Forwarded-User", "X-Nightshift-Agent", "Mcp-Session-Id", "Mcp-Client-Id"]
+    "name", ["X-Agent-Id", "X-Agent", "X-Forwarded-User", "X-NightShift-Agent", "Mcp-Session-Id", "Mcp-Client-Id"]
 )
 def test_headers_cannot_change_who_is_calling(mallory, muse, goal, history, name):
     mallory.call("add_task", goal_id=str(goal.id), title="Whose is this?", headers={name: str(muse.id)})

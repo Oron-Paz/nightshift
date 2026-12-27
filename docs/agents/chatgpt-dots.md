@@ -12,7 +12,7 @@ are in [README.md](README.md).
   A forum post by OpenAI staff says all eligible users can add them, and some personal users say the option is missing
   ([forum](https://community.openai.com/t/create-mcp-app-missing-from-plugins-menu-on-personal-chatgpt-accounts/1401436),
   read through a search excerpt).
-- A public HTTPS address for Nightshift, and an agent from the **Agents** page. You don't need its token.
+- A public HTTPS address for NightShift, and an agent from the **Agents** page. You don't need its token.
 
 ## Connect
 
@@ -20,7 +20,7 @@ are in [README.md](README.md).
    [OpenAI](https://developers.openai.com/api/docs/guides/developer-mode)).
 2. Enter `https://<your-address>/mcp` and choose **OAuth**. There's no option for a fixed token.
 3. Read the warning, choose **Create as a plugin**, then install the plugin.
-4. ChatGPT opens Nightshift. Sign in with your owner password, choose the agent and approve.
+4. ChatGPT opens NightShift. Sign in with your owner password, choose the agent and approve.
 5. In a normal chat, ask ChatGPT to call `get_brief`.
 6. Ask your dot to do the same. If that works, paste the [standing instruction](README.md#the-standing-instruction).
 

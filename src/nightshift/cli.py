@@ -38,13 +38,13 @@ def load_settings() -> Settings:
         return Settings()  # pyright: ignore[reportCallIssue]
     except ValidationError as error:
         problems = [f"  NIGHTSHIFT_{str(item['loc'][0]).upper()}: {item['msg']}" for item in error.errors()]
-        sys.exit("\n".join(["Nightshift can't start. Fix these settings:", *problems]))
+        sys.exit("\n".join(["NightShift can't start. Fix these settings:", *problems]))
 
 
 def upgrade_database(database_url: str) -> None:
     try:
         migrate.upgrade(database_url)
     except ArgumentError:
-        sys.exit("Nightshift can't start. NIGHTSHIFT_DATABASE_URL is not a valid database URL.")
+        sys.exit("NightShift can't start. NIGHTSHIFT_DATABASE_URL is not a valid database URL.")
     except OperationalError as error:
-        sys.exit(f"Nightshift can't use the database in NIGHTSHIFT_DATABASE_URL:\n{error.orig}")
+        sys.exit(f"NightShift can't use the database in NIGHTSHIFT_DATABASE_URL:\n{error.orig}")

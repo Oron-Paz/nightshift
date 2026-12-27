@@ -7,16 +7,16 @@ plan. The Free plan allows one custom connector, but we found no way to run it o
 
 ## Add the connector
 
-You need a public HTTPS address for Nightshift, and an agent from the **Agents** page.
+You need a public HTTPS address for NightShift, and an agent from the **Agents** page.
 
 1. In Claude, open [Connectors](https://claude.ai/customize/connectors), choose **+ Add**, then **Add custom connector**.
 2. Enter `https://<your-address>/mcp`.
 3. Choose how to sign in (official,
    [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)):
-   - **OAuth:** Claude opens Nightshift. Sign in with your owner password, choose the agent and approve.
+   - **OAuth:** Claude opens NightShift. Sign in with your owner password, choose the agent and approve.
    - **API key:** paste the token, and send it as **Authorization: Bearer**.
 4. In a normal chat, ask Claude to call `get_brief`. When it asks for permission, choose **Allow always** for the
-   Nightshift tools.
+   NightShift tools.
 
 On a Team or Enterprise plan, only an owner can add the connector.
 
@@ -47,7 +47,7 @@ This route is better documented than Duet (official, [Claude Code](https://code.
 1. Open [claude.ai/code/routines](https://claude.ai/code/routines) and create a task.
 2. Use the [standing instruction](README.md#the-standing-instruction) without "Every 4 hours, on your own,".
 3. Choose a custom schedule, such as `0 */4 * * *`. More often than hourly is rejected.
-4. Under **Advanced settings > Connectors**, keep only Nightshift.
+4. Under **Advanced settings > Connectors**, keep only NightShift.
 
 ### Wake it when you post
 

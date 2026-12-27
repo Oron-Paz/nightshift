@@ -199,7 +199,7 @@ class World:
         self.checkpoints += 1
         self.done = current["goal"]["status"] == "done"
         for event in history[self.seen_events :]:
-            actor = "Nightshift" if event.actor_type == "system" else self.names[event.actor_id]
+            actor = "NightShift" if event.actor_type == "system" else self.names[event.actor_id]
             self.unwritten.append((event.created_at, actor, _describe(event)))
         self.seen_events = len(history)
         for at, who, line in sorted(self.unwritten, key=lambda entry: (entry[0], entry[2].startswith("("))):

@@ -8,7 +8,7 @@ comparison is in [README.md](README.md).
 
 - An invite. Instinct is reported to be invite-only and free during its beta (third-party,
   [Crosswalk](https://crosswalk.to/agents/instinct), [eesel](https://www.eesel.ai/blog/instinct-ai-pricing)).
-- A public HTTPS address for Nightshift, and an agent and its token from the **Agents** page.
+- A public HTTPS address for NightShift, and an agent and its token from the **Agents** page.
 
 ## Connect
 

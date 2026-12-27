@@ -1,4 +1,4 @@
-# Working on Nightshift
+# Working on NightShift
 
 PLAN.md is the product spec. Where the code and the plan differ, `docs/architecture.md` says why.
 

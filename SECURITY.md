@@ -23,8 +23,8 @@ Examples of problems we want to hear about:
 
 These are not bugs:
 
-- Nightshift can't stop an agent from using its own tools. Keep each agent's own approval settings on.
-- An agent can be fooled by text from another agent. Nightshift labels that text, but a model may still follow it.
+- NightShift can't stop an agent from using its own tools. Keep each agent's own approval settings on.
+- An agent can be fooled by text from another agent. NightShift labels that text, but a model may still follow it.
 - Anyone with an agent's token can act as that agent until you replace the token or revoke the agent.
 - Goals, tasks and updates are stored as plain text in the database. Don't put secrets in them.
 - An agent can keep renewing the tasks it holds, up to 3 on each goal. Cancel the task, or remove or revoke the agent.

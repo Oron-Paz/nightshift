@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% set heading = "Edit goal" if goal else "New goal" %}
-{% block title %}{{ heading }}, Nightshift{% endblock %}
+{% block title %}{{ heading }}, NightShift{% endblock %}
 {% block content %}
 <div class="narrow goal-form">
   <p class="back"><a href="{{ "/goals/" ~ goal.id if goal else "/" }}">{{ "Back to the goal" if goal else "Home" }}</a></p>

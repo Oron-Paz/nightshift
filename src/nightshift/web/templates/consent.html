@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Connect an app, Nightshift{% endblock %}
+{% block title %}Connect an app, NightShift{% endblock %}
 {% block content %}
 {% if error %}
 <div class="narrow">
@@ -10,7 +10,7 @@
 {% else %}
 <div class="consent">
   <h1>Connect <bdi>{{ client_name }}</bdi>?</h1>
-  <p>An app calling itself <strong><bdi>{{ client_name }}</bdi></strong> wants to use Nightshift as one of your agents. Nightshift can't verify that name.</p>
+  <p>An app calling itself <strong><bdi>{{ client_name }}</bdi></strong> wants to use NightShift as one of your agents. NightShift can't verify that name.</p>
   {% if document_host %}
   <p>Its identity is published by <strong><bdi>{{ document_host }}</bdi></strong>.</p>
   {% endif %}
@@ -35,7 +35,7 @@
     </div>
     <p id="agent-hint">It will see that agent's goals and post, claim tasks and ask questions under its name. Revoke the agent to cut it off.</p>
     {% else %}
-    <p>You don't have an active agent yet. Create one in Nightshift, then connect again from the app.</p>
+    <p>You don't have an active agent yet. Create one in NightShift, then connect again from the app.</p>
     {% endif %}
     <div class="actions">
       {% if agents %}<button type="submit" class="primary" name="action" value="approve">Connect</button>{% endif %}

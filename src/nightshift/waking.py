@@ -11,7 +11,7 @@ from nightshift.services import wakeups
 from nightshift.services.wakeups import Ring
 
 TIMEOUT_SECONDS = 15
-MESSAGE = "Something is new on one of your goals in Nightshift. Call get_brief to see it."
+MESSAGE = "Something is new on one of your goals in NightShift. Call get_brief to see it."
 UNREACHABLE = "The address couldn't be reached."
 PROBLEMS = {
     400: "The request was refused. Check that the routine isn't paused.",

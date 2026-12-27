@@ -9,7 +9,7 @@ from nightshift.errors import NotFound
 from nightshift.oauth import store
 from nightshift.services import agents
 
-NOT_CONNECTED = "This agent no longer has access to Nightshift. Stop here and tell your owner."
+NOT_CONNECTED = "This agent no longer has access to NightShift. Stop here and tell your owner."
 
 
 def caller_id() -> UUID:

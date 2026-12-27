@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "parts.html" as parts with context %}
 {% set heading = "Edit " ~ note.kind if note else "Add context" %}
-{% block title %}{{ heading }}, Nightshift{% endblock %}
+{% block title %}{{ heading }}, NightShift{% endblock %}
 {% macro choice(kind, name, meaning) %}
 <label class="choice">
   <input type="radio" name="kind" value="{{ kind }}" {% if values.kind == kind %}checked{% endif %}>

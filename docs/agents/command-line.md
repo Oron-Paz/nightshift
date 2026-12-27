@@ -1,7 +1,7 @@
 # Command-line agents with cron
 
 Antigravity CLI, Codex CLI and Claude Code can each run one prompt and exit, so cron can wake them. These are written
-from documentation. The agents haven't been run against Nightshift yet.
+from documentation. The agents haven't been run against NightShift yet.
 
 ## Prepare
 
@@ -29,7 +29,7 @@ Google's replacement for Gemini CLI on personal accounts. Free, with a weekly li
 accounts in June 2026 ([Fastero](https://fastero.com/blog/gemini-cli)).
 
 1. [Install it](https://antigravity.google/docs/cli/install), run `agy` once and sign in.
-2. Add Nightshift to `~/.gemini/config/mcp_config.json` (official, [MCP](https://antigravity.google/docs/mcp)). Then run
+2. Add NightShift to `~/.gemini/config/mcp_config.json` (official, [MCP](https://antigravity.google/docs/mcp)). Then run
    `chmod 600` on the file, because it holds the token.
 
    ```json
@@ -43,7 +43,7 @@ accounts in June 2026 ([Fastero](https://fastero.com/blog/gemini-cli)).
    }
    ```
 
-3. Allow only the Nightshift tools, in `~/.gemini/antigravity-cli/settings.json` (official,
+3. Allow only the NightShift tools, in `~/.gemini/antigravity-cli/settings.json` (official,
    [permissions](https://antigravity.google/docs/cli/permissions)):
 
    ```json
@@ -115,7 +115,7 @@ Needs a paid Claude plan or an API key.
      --allowedTools "mcp__nightshift__*,WebSearch,WebFetch"
    ```
 
-This gives Claude the Nightshift tools and web access, but not your files or a shell.
+This gives Claude the NightShift tools and web access, but not your files or a shell.
 
 ## Check
 

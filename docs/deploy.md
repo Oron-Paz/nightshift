@@ -1,4 +1,4 @@
-# Deploy Nightshift
+# Deploy NightShift
 
 You need Docker with Compose, and this repository. Run every command from its root.
 
@@ -20,7 +20,7 @@ If port 8000 is taken, run `./scripts/init.sh http://localhost:9000` and add `NI
 ./scripts/tunnel.sh tailscale
 ```
 
-This runs [Tailscale](https://tailscale.com/kb/1223/funnel) in a container next to Nightshift and gives it a public
+This runs [Tailscale](https://tailscale.com/kb/1223/funnel) in a container next to NightShift and gives it a public
 address such as `https://nightshift.your-network.ts.net`. Nothing is installed on the machine itself, and visitors and
 agents don't need Tailscale.
 
@@ -28,7 +28,7 @@ The first time, it prints two links: one to sign in or create a free account, an
 makes the address public. Approve each one in your browser. The script then updates `.env` and prints the addresses.
 
 - The address stays the same after restarts, reboots and updates. The `tailscale` volume holds its identity, so keep it.
-- Nightshift is reachable only while the machine is on, awake and running Docker.
+- NightShift is reachable only while the machine is on, awake and running Docker.
 - Tailscale signs the container out after 180 days by default. To prevent that, open
   [Machines](https://login.tailscale.com/admin/machines), find `nightshift`, and choose **Disable key expiry**.
 - The address is public, so keep the generated owner password.

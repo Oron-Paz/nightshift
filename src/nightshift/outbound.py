@@ -44,6 +44,6 @@ def pinned(parts: SplitResult, address: str, headers: dict[str, str]) -> dict[st
     host = parts.hostname or ""
     return {
         "url": parts._replace(netloc=address).geturl(),
-        "headers": {"Host": host, "User-Agent": "Nightshift", **headers},
+        "headers": {"Host": host, "User-Agent": "NightShift", **headers},
         "extensions": {"sni_hostname": host},
     }

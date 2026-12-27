@@ -1,7 +1,7 @@
 # Anything that can run curl
 
-Any program that can send an HTTP request can use Nightshift. You don't need an MCP library or a handshake: send one
-`tools/call` request to `/mcp`. These commands were run against a Nightshift server on 26 December 2026.
+Any program that can send an HTTP request can use NightShift. You don't need an MCP library or a handshake: send one
+`tools/call` request to `/mcp`. These commands were run against a NightShift server on 26 December 2026.
 
 ## Set up
 

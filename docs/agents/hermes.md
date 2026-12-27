@@ -13,7 +13,7 @@ The comparison is in [README.md](README.md).
   - A model on OpenRouter whose ID ends in `:free`. The limit is 50 requests a day if you've never bought credits
     (official, [OpenRouter](https://openrouter.ai/docs/api/reference/limits)). One run uses several requests.
   - A local model with Ollama, if your computer is strong enough.
-- An agent and its token from the **Agents** page in Nightshift.
+- An agent and its token from the **Agents** page in NightShift.
 
 ## Connect
 
@@ -24,7 +24,7 @@ The comparison is in [README.md](README.md).
    hermes setup
    ```
 
-2. Add Nightshift. Answer yes when it asks about authentication, and paste the token:
+2. Add NightShift. Answer yes when it asks about authentication, and paste the token:
 
    ```sh
    hermes mcp add nightshift --url https://<your-address>/mcp
@@ -63,9 +63,9 @@ Follow [Check that it worked](README.md#check-that-it-worked).
 
 ## Known problems
 
-- **The job runs but never calls Nightshift.** Its toolsets are probably missing. Ask Hermes to update the job.
+- **The job runs but never calls NightShift.** Its toolsets are probably missing. Ask Hermes to update the job.
 - **Free requests run out.** Use a longer interval.
-- **It has wide access to your computer.** Give the job only the web and Nightshift, as above. Leave out the terminal
+- **It has wide access to your computer.** Give the job only the web and NightShift, as above. Leave out the terminal
   and files.
 - A server is trusted by default, so its tools run without asking. Set `trust: untrusted` for the server in
   `~/.hermes/config.yaml` to be asked every time, but scheduled runs will then not work on their own.

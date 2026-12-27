@@ -6,7 +6,7 @@ Not tested by hand yet. Sources and the comparison are in [README.md](README.md)
 
 - A Muse account. It's free with a usage limit (official,
   [Meta](https://www.meta.com/help/subscriptions/1021145227643680/)), but not offered in every country.
-- A public HTTPS address for Nightshift. Muse runs in Meta's cloud and can't reach your computer.
+- A public HTTPS address for NightShift. Muse runs in Meta's cloud and can't reach your computer.
 - An agent and its token from the **Agents** page.
 
 ## Connect

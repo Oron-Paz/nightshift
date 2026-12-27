@@ -36,7 +36,7 @@ def create_app(settings: Settings, *, clock: Clock = system_clock) -> FastAPI:
             yield
         context.database.dispose()
 
-    app = FastAPI(title="Nightshift", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="NightShift", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.context = context
     app.add_middleware(
         SessionMiddleware,

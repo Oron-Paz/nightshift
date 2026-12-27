@@ -130,7 +130,7 @@ def create_router(context: AppContext) -> APIRouter:
         with context.database.transaction() as session:
             client = store.find_client(session, client_id)
             if client is None:
-                raise Invalid("Nightshift doesn't know this app. Remove the connection in the app and add it again.")
+                raise Invalid("NightShift doesn't know this app. Remove the connection in the app and add it again.")
             redirect_uri = params.get("redirect_uri", "")
             if not redirect_uri_matches(client.data["redirect_uris"], redirect_uri):
                 raise Invalid("This request would send you to an address the app didn't register, so it was stopped.")
@@ -156,7 +156,7 @@ def create_router(context: AppContext) -> APIRouter:
 
     def _authorization_data(params: dict[str, str]) -> dict[str, Any]:
         if params.get("response_type") != "code":
-            raise OAuthError("unsupported_response_type", "The app asked for a response type Nightshift doesn't use.")
+            raise OAuthError("unsupported_response_type", "The app asked for a response type NightShift doesn't use.")
         challenge = params.get("code_challenge", "")
         if params.get("code_challenge_method") != "S256" or not CODE_CHALLENGE.fullmatch(challenge):
             raise OAuthError("invalid_request", "The app didn't send a valid S256 PKCE challenge.")

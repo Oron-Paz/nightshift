@@ -10,7 +10,7 @@ from nightshift.models import ActorType, Event, EventType
 CONTINUES_WITHIN = timedelta(minutes=10)
 SHORTEST_RUN = 4
 OWNER = "You"
-SYSTEM = "Nightshift"
+SYSTEM = "NightShift"
 GOAL_FIELDS = {
     "title": "title",
     "definition_of_done": "definition of done",

@@ -11,7 +11,7 @@ from nightshift.oauth.clients import parse_document
 TIMEOUT_SECONDS = 5
 MAX_DOCUMENT_BYTES = 16 * 1024
 INVALID_URL = "The app's client_id isn't a valid metadata document URL."
-UNREACHABLE = "Nightshift couldn't load the app's metadata document. Try again from the app."
+UNREACHABLE = "NightShift couldn't load the app's metadata document. Try again from the app."
 
 
 def is_document_url(client_id: str) -> bool:

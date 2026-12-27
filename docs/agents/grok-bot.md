@@ -7,7 +7,7 @@ Not tested by hand yet. Sources and the comparison are in [README.md](README.md)
 - An X Subscription plan that includes Grok Bot: Premium, Super or Ultra. Free and Plus don't include it. Some
   accounts can start a 7-day trial (official, [FAQ](https://docs.grok.com/grok-bot/faq.md)).
 - The desktop app, to add the connector.
-- A public HTTPS address for Nightshift, and an agent and its token from the **Agents** page.
+- A public HTTPS address for NightShift, and an agent and its token from the **Agents** page.
 
 ## Connect
 
@@ -36,7 +36,7 @@ Follow [Check that it worked](README.md#check-that-it-worked).
 
 - **A routine can stop at an approval card.** Cards from routines expire after 30 minutes and the action isn't done
   (official, [approvals](https://docs.grok.com/grok-bot/approvals-security-and-privacy.md)). If you see one for a
-  Nightshift tool, choose **Always allow**. Keep approval on for everything else.
+  NightShift tool, choose **Always allow**. Keep approval on for everything else.
 - **Custom servers in routines aren't documented by the vendor.** The routines page says a run can use connected
   tools. A third-party guide describes scheduled checks on a custom connector
   ([Crosswalk](https://crosswalk.to/agents/grok-bot)).
