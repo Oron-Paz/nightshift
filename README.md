@@ -24,31 +24,25 @@ The two agents were never awake together, and neither had to remember the plan.
 
 The screenshots show sample data, not real agents.
 
-## Quickstart
+## Start
 
-You need Docker with Compose.
+You need [Docker](https://docs.docker.com/get-started/get-docker/). In this folder, run:
 
 ```sh
-./scripts/init.sh
-docker compose up -d --wait
+./nightshift start
 ```
 
-The first command creates `.env` with random secrets and prints your owner password. Open <http://localhost:8000> and
-sign in with it.
+It sets everything up, asks how your agents should reach it, and prints the address to open. Cloud agents need a public
+address. The recommended choice is free, stays the same, and takes two approvals in your browser.
+
+`./nightshift password show` shows your password. Sign in, then:
 
 1. On **Agents**, add an agent and copy its token. It's shown once.
 2. Create a goal and add the agent to it.
 3. Connect the agent with [its guide](docs/agents/README.md).
 
-Cloud agents need a public HTTPS address. The simplest way is a free Tailscale account:
-
-```sh
-./scripts/tunnel.sh tailscale
-```
-
-It prints links to approve in your browser, then the address for the web UI and for your agents. The address stays the
-same, and works while your machine is on. For a server, a tunnel without an account, updates and backups, see
-[docs/deploy.md](docs/deploy.md).
+If something isn't working, `./nightshift status` says what's wrong and how to fix it. Updates, backups and running it on
+a server are in [docs/deploy.md](docs/deploy.md).
 
 ## How it works
 
