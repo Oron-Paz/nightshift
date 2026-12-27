@@ -5,11 +5,12 @@
   <ol>
     {% for entry in latest %}
     <li>
-      {% if entry.by_agent %}{{ parts.avatar(entry.actor) }}{% else %}<span class="avatar you" aria-hidden="true">Yo</span>{% endif %}
+      {% if entry.by_agent %}{{ parts.avatar(entry.actor) }}{% else %}<span class="avatar" aria-hidden="true">You</span>{% endif %}
       <a href="/goals/{{ entry.goal_id }}/chat#event-{{ entry.id }}">
         <span class="what"><bdi class="actor">{{ entry.actor }}</bdi>{% if entry.by_agent %}<span class="visually-hidden"> (agent)</span>{% endif %}{% if entry.is_update %}: <span dir="auto">{{ entry.body[:200] }}</span>{% else %} {{ entry.before }} <q dir="auto">{{ entry.subject }}</q>{% endif %}</span>
-        <span class="meta">{% if goal_titles %}<span dir="auto">{{ goal_titles[entry.goal_id] }}</span>, {% endif %}{{ parts.ago(entry.at) }}</span>
+        {% if goal_titles %}<span class="meta" dir="auto">{{ goal_titles[entry.goal_id] }}</span>{% endif %}
       </a>
+      <span class="meta">{{ parts.ago(entry.at) }}</span>
     </li>
     {% endfor %}
   </ol>

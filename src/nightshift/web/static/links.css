@@ -34,7 +34,6 @@ figure + .link-cards,
   border: 1px solid var(--line);
   border-radius: var(--round-large);
   background: var(--page);
-  box-shadow: var(--lift);
   color: var(--ink);
   text-decoration: none;
 }
@@ -44,10 +43,9 @@ figure + .link-cards,
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: var(--action-soft);
-  color: var(--action);
-  font-size: 1.375rem;
-  font-weight: 600;
+  background: var(--selected);
+  color: var(--muted);
+  font: 400 1.5rem / 1 var(--serif);
   text-transform: uppercase;
 }
 
@@ -121,7 +119,7 @@ figure + .link-cards,
   .with-pictures .link-picture,
   .pick .link-picture {
     aspect-ratio: 1.91;
-    font-size: 2rem;
+    font-size: 2.5rem;
   }
 
   .with-pictures > li:only-child {

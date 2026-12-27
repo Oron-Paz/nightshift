@@ -6,16 +6,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   {% if theme in ("light", "dark") %}
   <meta name="color-scheme" content="{{ theme }}">
-  <meta name="theme-color" content="{{ "#ffffff" if theme == "light" else "#0a0a0a" }}">
+  <meta name="theme-color" content="{{ "#f7f7f6" if theme == "light" else "#171918" }}">
   {% else %}
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f7f7f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#171918" media="(prefers-color-scheme: dark)">
   {% endif %}
   <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "allowScriptTags": false, "historyCacheSize": 0, "timeout": 10000}'>
   <title>{% block title %}NightShift{% endblock %}</title>
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
-  <link rel="preload" href="/static/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+  {% for font in ("instrument-sans", "newsreader") %}
+  <link rel="preload" href="/static/fonts/{{ font }}-latin.woff2" as="font" type="font/woff2" crossorigin>
+  {% endfor %}
   {% for sheet in ("nightshift", "goals", "chat", "context", "access", "links") %}
   <link rel="stylesheet" href="/static/{{ sheet }}.css">
   {% endfor %}
@@ -25,7 +27,7 @@
 <body class="{{ "app" if is_owner else "signed-out" }} {% block body_class %}{% endblock %}">
   <a class="skip" href="#main">Skip to content</a>
   <header class="side">
-    <a class="wordmark" href="/" translate="no"><img src="/static/icon.svg" alt="" width="22" height="22"><span>NightShift</span></a>
+    <a class="wordmark" href="/" translate="no">{{ parts.moon() }}<span>NightShift</span></a>
     {% if is_owner %}
     {% set path = request.url.path %}
     <nav class="tabs" aria-label="Main">
