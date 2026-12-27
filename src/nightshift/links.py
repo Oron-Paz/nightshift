@@ -34,7 +34,9 @@ class Link:
     def path(self) -> str:
         parts = unquote(urlsplit(self.url).path).split("/")
         words = [one_line(re.sub(r"[-_+]+", " ", FILE_ENDING.sub("", part))) for part in parts]
-        return " / ".join(filter(None, words))
+        words = [word for word in words if word]
+        named = [number for number, word in enumerate(words) if any(map(str.isalpha, word))]
+        return " / ".join(words[named[-1] :] if named else words)
 
 
 def plain(host: str) -> str:

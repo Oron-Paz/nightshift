@@ -49,14 +49,14 @@
   {% set site = card.link.host.removeprefix("www.") %}
   <li>
     <a class="link-card" href="{{ card.link.url }}" target="_blank" rel="noopener noreferrer nofollow">
-      <span class="link-picture" aria-hidden="true">{% if card.picture %}<img src="{{ card.picture }}" alt="" loading="lazy" decoding="async">{% else %}{{ site[0] }}{% endif %}</span>
+      {% if card.picture or card.is_loading %}<span class="link-picture" aria-hidden="true">{% if card.picture %}<img src="{{ card.picture }}" alt="" loading="lazy" decoding="async">{% else %}{{ site[0] }}{% endif %}</span>{% endif %}
       <span class="link-words">
         {% if card.title %}
         <span class="link-title" dir="auto">{{ card.title }}</span>
         {% if card.description %}<span class="link-about" dir="auto">{{ card.description }}</span>{% endif %}
         {% else %}
-        <span class="link-title" dir="auto">{{ card.link.path or site }}</span>
-        <span class="link-about">{{ "Getting a preview" if card.is_loading else "No preview from this site" }}</span>
+        <span class="link-title" dir="auto">{% set path = card.link.path %}{{ path[:1] | upper }}{{ path[1:] }}{% if not path %}{{ site }}{% endif %}</span>
+        {% if card.is_loading %}<span class="link-about">Getting a preview</span>{% endif %}
         {% endif %}
         <span class="link-site">{% if card.price %}<b>{{ card.price }}</b> {% endif %}{% if card.site %}<bdi>{{ card.site }}</bdi> {% endif %}<bdi>{{ site }}</bdi>{% if card.goes_to %} <span>Goes to <bdi>{{ card.goes_to }}</bdi></span>{% endif %}</span>
       </span>

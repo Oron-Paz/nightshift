@@ -42,7 +42,7 @@ def test_a_card_loads_by_itself_and_then_stops_asking(owner, other_sites, goal, 
     page = owner.get(f"/goals/{goal.id}").text
     assert other_sites.requests == []
     assert f'<a class="outside" dir="ltr" href="{PAGE}" target="_blank" rel="noopener noreferrer nofollow">' in page
-    assert "hotels / sea hostel" in cards(page)
+    assert "Sea hostel" in cards(page)
     assert "Getting a preview" in cards(page)
     refresh = re.search(r'hx-get="([^"]+/chat/links[^"]+)"', page)
     assert refresh
@@ -58,8 +58,8 @@ def test_a_refused_page_gets_an_honest_card(owner, other_sites, goal, say, settl
     say(PAGE)
     settle()
     card = cards(owner.get(f"/goals/{goal.id}").text)
-    assert "hotels / sea hostel" in card
-    assert "No preview from this site" in card
+    assert "Sea hostel" in card
+    assert "link-picture" not in card
     assert "Access Denied" not in card
     assert "hx-get" not in card
 

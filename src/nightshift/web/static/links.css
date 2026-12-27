@@ -39,6 +39,11 @@ figure + .link-cards,
   text-decoration: none;
 }
 
+.link-card:not(:has(> .link-picture)) {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+
 .link-picture {
   position: relative;
   display: grid;

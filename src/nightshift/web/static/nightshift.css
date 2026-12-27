@@ -733,6 +733,11 @@ input[type="number"] {
   margin-bottom: 1.25rem;
 }
 
+.search button {
+  height: auto;
+  margin: 0;
+}
+
 .search input {
   flex: 1;
   margin: 0;

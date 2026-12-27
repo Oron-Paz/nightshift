@@ -37,6 +37,7 @@ HEADING = re.compile(r"\s*(?:#{1,6}\s+(.+?)\s*#*|\*\*([^*]+)\*\*:?)\s*")
 BOLD = re.compile(r"\*\*(\S(?:[^*\n]*\S)?)\*\*")
 NAMED_LINK = re.compile(r"\[([^\]\n]+)\]\((https?://[^\s()]+)\)")
 LONGEST_HEADING = 80
+FEWEST_SHOUTED = 5
 LIST_ITEM = re.compile(r"\s*(?:(\d{1,3})[.)]|[-*•])\s+(\S.*)")
 
 
@@ -195,7 +196,7 @@ def blocks(text: str, carded: Collection[str] = ()) -> list[Block]:
 def _heading(line: str) -> str:
     if marked := HEADING.fullmatch(line):
         return marked[1] or marked[2]
-    shouted = line.isupper() and len(line.split()) > 1 and sum(map(str.isalpha, line)) > len(line) / 2
+    shouted = line.isupper() and len(line.split()) > 1 and sum(map(str.isalpha, line)) >= FEWEST_SHOUTED
     return line.strip() if shouted and len(line) <= LONGEST_HEADING else ""
 
 
