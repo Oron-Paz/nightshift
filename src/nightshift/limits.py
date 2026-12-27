@@ -13,6 +13,12 @@ QUESTION = 300
 ANSWER = 500
 OPTION = 80
 OPTIONS_COUNT = 5
+CHOICE_NAME = 60
+CHOICE_FACT = 40
+CHOICE_WHY = 120
+CHOICE_LINK = 300
+FEWEST_CHOICES = 2
+MOST_CHOICES = 4
 NOTE_TITLE = 80
 NOTE_BODY = 8000
 NOTES_PER_SHELF = 10
@@ -52,4 +58,6 @@ DOING_SHOWN_FOR = timedelta(minutes=5)
 LONGEST_WAIT = timedelta(days=6)
 WAIT_KEPT = timedelta(days=7)
 INVITE_LIFETIME = timedelta(minutes=30)
+AWAY_AFTER = timedelta(hours=4)
+RECAP_SHOWN_FOR = timedelta(minutes=10)
 IDEMPOTENCY_RETENTION = timedelta(days=7)

@@ -98,6 +98,10 @@ figure + .link-cards,
   font-weight: 600;
 }
 
+.pick .link-picture {
+  aspect-ratio: 3;
+}
+
 @media (hover: hover) {
   .link-card:hover {
     border-color: var(--control-line);
@@ -114,7 +118,8 @@ figure + .link-cards,
     grid-template-rows: auto minmax(0, 1fr);
   }
 
-  .with-pictures .link-picture {
+  .with-pictures .link-picture,
+  .pick .link-picture {
     aspect-ratio: 1.91;
     font-size: 2rem;
   }

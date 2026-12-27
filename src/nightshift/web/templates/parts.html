@@ -126,3 +126,24 @@
   <button type="button" data-copy="{{ id }}" aria-describedby="{{ id }}-label" hidden>Copy</button>
 </div>
 {% endmacro %}
+
+{% macro words(text) %}
+<blockquote dir="auto">
+  {% for block in text | blocks %}
+  {% if block.kind == "ordered" %}
+  <ol>{% for number, item in block["items"] %}<li value="{{ number }}" dir="auto">{{ linked(item) }}</li>{% endfor %}</ol>
+  {% elif block.kind == "bulleted" %}
+  <ul>{% for _, item in block["items"] %}<li dir="auto">{{ linked(item) }}</li>{% endfor %}</ul>
+  {% else %}
+  <p dir="auto">{{ linked(block.text) }}</p>
+  {% endif %}
+  {% endfor %}
+</blockquote>
+{% endmacro %}
+
+{% macro folding(id, text) %}
+<div class="folding">
+  {{ words(text) }}
+  {% if text is long %}<details class="more" id="{{ id }}"><summary><span class="when-closed">Read more</span><span class="when-open">Show less</span></summary></details>{% endif %}
+</div>
+{% endmacro %}

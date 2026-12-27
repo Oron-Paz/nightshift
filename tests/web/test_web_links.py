@@ -5,6 +5,7 @@ import pytest
 from nightshift import previewing
 from nightshift.models import LinkPreview
 from nightshift.services import approvals, tasks, updates
+from nightshift.services.approvals import Choice
 
 PAGE = "https://www.stay.example/hotels/sea-hostel.html"
 HTML = """<meta property="og:title" content="Sea Hostel"><meta property="og:description" content="By the beach">
@@ -92,6 +93,21 @@ def test_results_and_requests_have_cards_too(owner, database, clock, other_sites
     assert cards(owner.get(f"/goals/{goal.id}/tasks").text).count("Sea Hostel") == 2
     assert cards(owner.get(f"/goals/{goal.id}").text).count("Sea Hostel") == 2
     assert cards(owner.get("/").text).count("Sea Hostel") == 1
+
+
+def test_a_choice_shows_the_picture_of_its_own_page(owner, database, clock, other_sites, make_agent, make_goal, settle):
+    muse, _ = make_agent("Muse")
+    goal = make_goal(muse)
+    picture = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" + (640).to_bytes(4) + (400).to_bytes(4)
+    other_sites.serve(PAGE, HTML + '<meta property="og:image" content="https://www.stay.example/sea.png">')
+    other_sites.serve("https://www.stay.example/sea.png", picture, content_type="image/png")
+    choices = [Choice("Camp", "$20", "Cheapest."), Choice("Hostel", "$52", "By the beach.", PAGE, recommended=True)]
+    with database.transaction() as session:
+        approvals.propose_decision(session, muse, goal.id, "Where to stay", "It's close.", choices, now=clock())
+    assert "link-picture" not in owner.get("/").text
+    settle()
+    _, camp, hostel = re.split(r'<div class="pick(?: is-recommended)?">', owner.get("/").text)
+    assert "<img" not in camp and "<img" in hostel
 
 
 def test_text_around_a_link_is_unchanged(owner, goal, say):

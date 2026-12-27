@@ -270,6 +270,37 @@ previews** in Settings turns all of this off and deletes what was stored.
 
 Addresses can contain secrets, so `outbound.py` stops the HTTP library from logging them.
 
+### Choices are part of a decision
+
+`propose_decision` takes two to four optional `choices`, so the owner can pick instead of only approving or rejecting.
+They belong to a decision rather than a question because the whole goal should follow the answer: approved decisions are
+never cut from the brief, and turning every choice down is a rejection, which already asks the agent for a better option.
+
+- The options are kept on the decision (`choices`, `picked`), and both events include what the history needs.
+- Exactly one is recommended. A goal that approves automatically takes that one.
+- Each field is short, because the brief lists every waiting option by name and fact. The link of a picked option is the
+  first thing left out when a brief gets too long.
+- A link must be plain `https`, with no login part and no lookalike letters. The card shows where it leads. NightShift
+  never opens it.
+- The tool's schema is written out in full, because some apps can't follow references inside a schema.
+- On the card, `.pick-words` holds the text, so a picture can go above it, edge to edge, without other changes.
+
+A long reason is folded after three lines. The fold is a `details` element and a CSS rule, so it works without JavaScript,
+and the whole text is always in the page.
+
+### While you were away
+
+`owner_visit` holds one row: when the owner was last here, on any device. `services/visits.py` turns a gap of 4 hours or
+more into an absence, and Home recaps what happened in it from the events.
+
+- **Only the owner's own actions count as a visit**: opening a page or sending a form. Pages that refresh themselves send
+  `HX-Request` and aren't counted, so a tab left open all night doesn't hide the night.
+- **An open Home tab asks again when it's hidden or shown** (`/recap`). Both mean the owner is there.
+- **The absence is fixed when they return.** Opening a goal first doesn't lose the recap: it waits for Home.
+- **It stays 10 minutes from when Home first shows it**, so following a link and coming back doesn't lose it. After that,
+  or once dismissed, it's gone on every device.
+- Several things by the same agent on the same goal become one line. With nothing to say, nothing is shown.
+
 ### Settings
 
 `preferences` holds one row, or none until the owner first saves it. `services/preferences.py` has the defaults. Only
@@ -301,6 +332,7 @@ Routine events, such as a claim by another agent, appear only as a count under "
 | **Limits for each goal** (`limits.py`): an agent can hold 3 tasks and have 3 requests waiting unless the owner changes that in Settings, agents can't push a goal past 50 unfinished tasks, and automatic approval stops after 10 decisions | Attack tests showed that one agent could hold every task, or fill the brief and the owner's Home page |
 | Shorter questions (300 characters) and at most 5 options of 80 characters | Pending requests are never cut from the brief, so they have to be short |
 | `get_brief` returns the brief straight away when an agent has one active goal | It saves a call on every wake-up. Free plans have daily limits |
+| **`choices`** on `propose_decision`, and a recap on Home | The owner wanted simple decisions with less to read |
 | `get_brief` accepts a `task_id` | The brief shortens long results. This shows one task in full without adding another tool |
 | **Guides, memory, a chat for each goal** and the tools `read_notes` and `save_memory` | The owner asked to see the agents talk, and to share context that they can edit by hand |
 | **Wake-ups**, with an encrypted key for each (section 3 rules out credential storage) | The owner approved this on 26 December 2026, so that agents answer quickly instead of hours later |

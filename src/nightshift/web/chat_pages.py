@@ -88,7 +88,7 @@ def chat_page(
         before=before,
         pending=pending,
         waiting={str(approval.decision_id or approval.id): approval for approval in pending},
-        verdicts={str(decision.id): decision.status for decision in approvals.list_decisions(session, goal_id)},
+        decisions={str(decision.id): decision for decision in approvals.list_decisions(session, goal_id)},
         rejected=rejected,
     )
 

@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import Any
 from uuid import UUID
 
 from nightshift import limits
@@ -24,7 +25,18 @@ class Lines:
     def approved(self, decision: Decision, approval: Approval | None) -> str:
         how = "" if approval else ", approved automatically"
         note = f". The owner said: {quote_owner(approval.answer)}" if approval and approval.answer else ""
-        return f"{quote(decision.summary)} (proposed by {self._name(decision.proposed_by)}{how}){note}"
+        proposer = self._name(decision.proposed_by)
+        return f"{quote(decision.summary)} (proposed by {proposer}{how}){self._pick(decision)}{note}"
+
+    def _pick(self, decision: Decision) -> str:
+        if decision.pick is None:
+            return ""
+        link = f" {quote(decision.pick['link'])}" if decision.pick["link"] and self.detail == 1 else ""
+        return f". The pick: {_choice(decision.pick)}{link}"
+
+    def _choices(self, request: Approval) -> list[dict[str, Any]]:
+        decision = self.state.requests.proposals.get(request.decision_id) if request.decision_id else None
+        return (decision.choices if decision else None) or []
 
     def finished(self, event: Event) -> str:
         is_new = event.id > self.state.last_event_seen and event.actor_id != self.state.agent.id
@@ -43,7 +55,8 @@ class Lines:
 
     def pending(self, request: Approval) -> str:
         kind = "Decision proposed" if request.decision_id else "Question asked"
-        options = f" Options: {', '.join(map(quote, request.options))}" if request.options else ""
+        shown = [*map(quote, request.options or []), *map(_choice, self._choices(request))]
+        options = f" Options: {', '.join(shown)}" if shown else ""
         return f"{kind} by {self._name(request.requested_by)}: {quote(request.question)}{options}"
 
     def answered(self, request: Approval) -> str:
@@ -51,6 +64,8 @@ class Lines:
         when = ago(request.resolved_at or request.created_at, self.state.now)
         if request.status == ApprovalStatus.REJECTED:
             outcome = f"proposed by {self._name(request.requested_by)}, was rejected {when}"
+            if names := ", ".join(quote(choice["name"]) for choice in self._choices(request)):
+                outcome += f". The owner wanted none of {names}"
         else:
             outcome = f"asked by {self._name(request.requested_by)}, was answered {when}"
         return f"{asked}, {outcome}. {self._reply(request)}"
@@ -85,7 +100,8 @@ class Lines:
             case EventType.TASK_CANCELLED:
                 return f"{who} cancelled {self._event_title(event)}"
             case EventType.DECISION_APPROVED:
-                return f"{who} approved {quote(payload['summary'], self._limit(POINTER_CHARS))}"
+                verdict = f"picked {quote(payload['picked'])} for" if "picked" in payload else "approved"
+                return f"{who} {verdict} {quote(payload['summary'], self._limit(POINTER_CHARS))}"
             case EventType.DECISION_REJECTED:
                 return f"{who} rejected {quote(payload['summary'], self._limit(POINTER_CHARS))}"
             case EventType.QUESTION_ANSWERED:
@@ -149,3 +165,7 @@ class Lines:
 
     def _name(self, agent_id: UUID | None) -> str:
         return one_line(self.state.name(agent_id))
+
+
+def _choice(choice: dict[str, Any]) -> str:
+    return quote(f"{choice['name']}, {choice['fact']}")

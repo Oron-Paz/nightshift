@@ -93,7 +93,13 @@ def one_of(column: str, values: type[StrEnum]) -> CheckConstraint:
 
 
 class Base(DeclarativeBase):
-    type_annotation_map = {datetime: DateTime(timezone=True), str: Text, dict[str, Any]: JSONB, list[str]: JSONB}
+    type_annotation_map = {
+        datetime: DateTime(timezone=True),
+        str: Text,
+        dict[str, Any]: JSONB,
+        list[str]: JSONB,
+        list[dict[str, Any]]: JSONB,
+    }
 
 
 Base.metadata.naming_convention = {
@@ -221,9 +227,15 @@ class Decision(Base):
     proposed_by: Mapped[UUID] = mapped_column(ForeignKey("agents.id"))
     summary: Mapped[str]
     rationale: Mapped[str]
+    choices: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
+    picked: Mapped[int | None]
     status: Mapped[str] = mapped_column(default=DecisionStatus.PROPOSED)
     created_at: Mapped[datetime]
     resolved_at: Mapped[datetime | None]
+
+    @property
+    def pick(self) -> dict[str, Any] | None:
+        return self.choices[self.picked] if self.choices and self.picked is not None else None
 
 
 class Approval(Base):
@@ -322,6 +334,19 @@ class LinkPreview(Base):
     landed_on: Mapped[str]
     picture: Mapped[bytes | None] = mapped_column(deferred=True)
     picture_type: Mapped[str | None]
+
+
+class OwnerVisit(Base):
+    """When the owner was last here, and the absence that Home should recap, in a single row."""
+
+    __tablename__ = "owner_visit"
+    __table_args__ = (CheckConstraint("id = 1", name="one_row"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    last_seen_at: Mapped[datetime]
+    left_at: Mapped[datetime | None]
+    returned_at: Mapped[datetime | None]
+    recap_until: Mapped[datetime | None]
 
 
 class IdempotencyRecord(Base):

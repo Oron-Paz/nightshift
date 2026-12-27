@@ -1,11 +1,12 @@
 from collections.abc import Callable
+from dataclasses import asdict
 from inspect import getdoc
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from mcp.server import MCPServer
 from mcp.types import ToolAnnotations
-from pydantic import Field
+from pydantic import Field, WithJsonSchema
 
 from nightshift import brief, limits
 from nightshift.clock import format_time
@@ -16,6 +17,7 @@ from nightshift.models import Agent, DecisionStatus, NoteKind, Task
 from nightshift.quoting import UNTRUSTED_NOTICE, quote, quote_owner
 from nightshift.screenshots import MAX_BYTES
 from nightshift.services import activity, approvals, notes, tasks, updates
+from nightshift.services.approvals import Choice
 
 READS = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
 WRITES = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False)
@@ -30,6 +32,10 @@ def _described(description: str, **schema: Any) -> Any:
     return Field(description=description, json_schema_extra=schema)
 
 
+def _text_schema(description: str, limit: int) -> dict[str, Any]:
+    return {"type": "string", "description": description, "maxLength": limit}
+
+
 GoalId = Annotated[str, _described("The goal_id shown by get_brief.")]
 TaskId = Annotated[str, _described("The task_id shown by get_brief.")]
 IdempotencyKey = Annotated[
@@ -40,6 +46,28 @@ IdempotencyKey = Annotated[
         maxLength=limits.IDEMPOTENCY_KEY,
     ),
 ]
+
+CHOICES_SCHEMA = {
+    "anyOf": [
+        {
+            "type": "array",
+            "minItems": limits.FEWEST_CHOICES,
+            "maxItems": limits.MOST_CHOICES,
+            "items": {
+                "type": "object",
+                "required": ["name", "fact", "why"],
+                "properties": {
+                    "name": _text_schema("Short, for example: Pine Cabin.", limits.CHOICE_NAME),
+                    "fact": _text_schema("The price or one key fact, for example: $140 a night.", limits.CHOICE_FACT),
+                    "why": _text_schema("One line on why to pick it.", limits.CHOICE_WHY),
+                    "link": _text_schema("Optional. A page about it, starting with https://.", limits.CHOICE_LINK),
+                    "recommended": {"type": "boolean", "description": "true on the one you would pick."},
+                },
+            },
+        },
+        {"type": "null"},
+    ]
+}
 
 
 def register(mcp: MCPServer, context: AppContext) -> None:
@@ -323,7 +351,8 @@ def register(mcp: MCPServer, context: AppContext) -> None:
         summary: Annotated[
             str,
             _described(
-                "Your pick in one short sentence with its cost, for example: Stay at Pine Cabin for $140.",
+                "Your pick in one short sentence with its cost, for example: Stay at Pine Cabin for $140. "
+                "With choices, what the pick is about instead, for example: Where to stay.",
                 maxLength=limits.SUMMARY,
             ),
         ],
@@ -336,10 +365,19 @@ def register(mcp: MCPServer, context: AppContext) -> None:
                 maxLength=limits.RATIONALE,
             ),
         ],
+        choices: Annotated[
+            list[Choice] | None,
+            WithJsonSchema(CHOICES_SCHEMA),
+            _described(
+                f"Optional. When there's a real choice, {limits.FEWEST_CHOICES} to {limits.MOST_CHOICES} options "
+                "for the owner to pick from, shown side by side. Set recommended on exactly one."
+            ),
+        ] = None,
         idempotency_key: IdempotencyKey = None,
     ) -> str:
         """Propose a choice that the whole goal should follow, such as which option to pick.
 
+        If there are a few good options, give them as choices and the owner picks one with a tap.
         Most goals need the owner's approval, so the reply says whether the decision is approved or waiting.
         Don't act on it until it's listed under "Approved decisions" in get_brief. This doesn't wait for the owner.
         """
@@ -347,7 +385,11 @@ def register(mcp: MCPServer, context: AppContext) -> None:
             goal = _goal_id(goal_id)
 
             def propose() -> str:
-                decision = approvals.propose_decision(call.session, call.agent, goal, summary, rationale, now=call.now)
+                decision = approvals.propose_decision(
+                    call.session, call.agent, goal, summary, rationale, choices, now=call.now
+                )
+                if decision.status == DecisionStatus.APPROVED and decision.pick:
+                    return "Your recommended choice was approved automatically. Go ahead with it."
                 if decision.status == DecisionStatus.APPROVED:
                     return "Approved automatically, because this goal doesn't need the owner's approval. Go ahead."
                 return (
@@ -355,7 +397,9 @@ def register(mcp: MCPServer, context: AppContext) -> None:
                     "The answer will be in a later get_brief. Work on something else or call wait_for_news."
                 )
 
-            request = {"goal_id": goal, "summary": summary, "rationale": rationale}
+            request: dict[str, Any] = {"goal_id": goal, "summary": summary, "rationale": rationale}
+            if choices:
+                request["choices"] = [asdict(choice) for choice in choices]
             return call.once("propose_decision", idempotency_key, request, propose)
 
     @tool(title="Ask owner", annotations=WRITES)
