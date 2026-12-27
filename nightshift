@@ -1,0 +1,1112 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+unset NIGHTSHIFT_PUBLIC_URL NIGHTSHIFT_OWNER_PASSWORD NIGHTSHIFT_SECRET_KEY NIGHTSHIFT_DB_PASSWORD \
+    NIGHTSHIFT_PORT COMPOSE_PROFILES
+
+project=${COMPOSE_PROJECT_NAME:-nightshift}
+image=$project-app
+scratch=$(mktemp -d)
+log=$scratch/log
+: >"$log"
+partial=
+dots=
+echo_off=
+undo=
+problems=0
+name=
+
+usage() {
+    cat <<'END'
+Usage: ./nightshift <command>
+
+  start              Set up NightShift, or start it again
+  status             Check that everything works, and how to fix what doesn't
+  backup             Save your data
+  restore [name]     Bring back a backup
+  update             Get the newest version
+  password           See or change your password
+  stop               Turn NightShift off and keep your data
+
+start asks how agents should reach NightShift. To skip the question:
+
+  start tailscale    A free public address that stays the same
+  start quick        A temporary public address, no account needed
+  start https://...  Your own domain, on a server
+  start local        Only this computer
+END
+}
+
+finish() {
+    code=$?
+    trap - EXIT
+    trap '' INT
+    set +e
+    stop_dots
+    [ -z "$echo_off" ] || stty echo
+    if [ -n "$undo" ]; then
+        "$undo"
+    fi
+    rm -rf "$scratch" ${partial:+"$partial"}
+    exit "$code"
+}
+
+say() {
+    printf '%s\n' "$@"
+}
+
+fail() {
+    say "$@" >&2
+    exit 1
+}
+
+ok() {
+    say "  ok       $1"
+}
+
+note() {
+    say "  note     $1" "           Fix: $2"
+}
+
+problem() {
+    problems=$((problems + 1))
+    say "  problem  $1" "           Fix: $2"
+}
+
+stop_dots() {
+    [ -n "$dots" ] || return 0
+    kill "$dots" 2>/dev/null || :
+    wait "$dots" 2>/dev/null || :
+    dots=
+    echo
+}
+
+run() {
+    if [ -t 1 ]; then
+        printf '%s' "$1"
+        while :; do
+            sleep 2
+            printf .
+        done &
+        dots=$!
+    else
+        say "$1"
+    fi
+    shift
+    result=0
+    "$@" >"$log" 2>&1 </dev/null || result=$?
+    stop_dots
+    return "$result"
+}
+
+is_mac() {
+    [ "$(uname)" = Darwin ]
+}
+
+compose_all() {
+    docker compose --profile https --profile tunnel --profile tailscale "$@"
+}
+
+close() {
+    compose_all rm --stop --force "$@" >"$log" 2>&1 </dev/null ||
+        fail "Docker couldn't turn off the old address, so nothing was changed." "$(tail -n 3 "$log")"
+}
+
+in_db() {
+    docker compose exec -T db "$@"
+}
+
+in_tailscale() {
+    compose_all exec -T tailscale tailscale "$@" </dev/null
+}
+
+random_hex() {
+    od -An -N"$1" -tx1 /dev/urandom | tr -d ' \n'
+}
+
+setting() {
+    sed -n "s/^$1=//p" .env | tail -n 1 | tr -d '\r' | sed -e "s/^'\(.*\)'\$/\1/" -e 's/^"\(.*\)"$/\1/'
+}
+
+change_setting() {
+    rm -f .env.tmp
+    (
+        umask 077
+        name=$1 value=$2 awk '
+            BEGIN { start = ENVIRON["name"] "=" }
+            index($0, start) == 1 { print start ENVIRON["value"]; found = 1; next }
+            { print }
+            END { if (!found && ENVIRON["value"] != "") print start ENVIRON["value"] }
+        ' .env >.env.tmp
+    )
+    mv .env.tmp .env
+}
+
+valid_url() {
+    printf '%s\n' "$1" | grep -Eqx 'https?://[a-z0-9.-]+(:[0-9]+)?'
+}
+
+create_env() {
+    url=${1%/}
+    valid_url "$url" || fail "Give the full public address, such as https://nightshift.example.com, not: $url"
+    [ ! -e .env ] || fail ".env already exists, so nothing was changed. Edit it, or move it away first."
+    profile=
+    port=
+    case $url in
+    https://*) profile=https ;;
+    http://localhost:* | http://127.0.0.1:*) port=${url##*:} ;;
+    esac
+    settings=$(sed \
+        -e "s|^NIGHTSHIFT_PUBLIC_URL=.*|NIGHTSHIFT_PUBLIC_URL=$url|" \
+        -e "s|^NIGHTSHIFT_OWNER_PASSWORD=.*|NIGHTSHIFT_OWNER_PASSWORD='$(random_hex 12)'|" \
+        -e "s|^NIGHTSHIFT_SECRET_KEY=.*|NIGHTSHIFT_SECRET_KEY=$(random_hex 32)|" \
+        -e "s|^NIGHTSHIFT_DB_PASSWORD=.*|NIGHTSHIFT_DB_PASSWORD=$(random_hex 24)|" \
+        -e "s|^COMPOSE_PROFILES=.*|COMPOSE_PROFILES=$profile|" \
+        .env.example)
+    case $port in
+    "" | 8000) ;;
+    *) settings=$(printf '%s\nNIGHTSHIFT_PORT=%s' "$settings" "$port") ;;
+    esac
+    (
+        umask 077
+        set -C
+        printf '%s\n' "$settings" >.env
+    )
+    say "Created .env with your settings and a random password. Keep it private."
+}
+
+older_than() {
+    number=${1#v}
+    major=${number%%.*}
+    rest=${number#*.}
+    minor=${rest%%[!0-9]*}
+    case $major in "" | *[!0-9]*) return 1 ;; esac
+    [ "$major" -lt "$2" ] || { [ "$major" -eq "$2" ] && [ "${minor:-0}" -lt "$3" ]; }
+}
+
+docker_answers() {
+    docker info >"$log" 2>&1
+}
+
+open_docker() {
+    command -v docker >/dev/null || return 0
+    if docker_answers || ! is_mac; then return 0; fi
+    open -a Docker 2>/dev/null || return 0
+    run "Opening Docker, which can take a minute" wait_for_docker || :
+}
+
+wait_for_docker() {
+    tries=0
+    until docker info; do
+        tries=$((tries + 1))
+        [ "$tries" -lt 40 ] || return 1
+        sleep 3
+    done
+}
+
+check_docker() {
+    if ! command -v docker >/dev/null; then
+        if is_mac; then
+            fail "NightShift runs in Docker, which isn't installed." \
+                "Fix: install Docker Desktop from https://docs.docker.com/desktop/, open it once, then run this again."
+        fi
+        fail "NightShift runs in Docker, which isn't installed." \
+            "Fix: follow https://docs.docker.com/engine/install/, then run this again."
+    fi
+    if ! docker_answers; then
+        if grep -qi 'permission denied' "$log"; then
+            fail "Your user isn't allowed to use Docker." \
+                "Fix: sudo usermod -aG docker \"\$USER\", then log out and in again."
+        elif is_mac; then
+            fail "Docker isn't running." "Fix: open Docker Desktop, wait until it says it's running, then run this again."
+        fi
+        fail "Docker isn't running." "Fix: sudo systemctl start docker"
+    fi
+    compose=$(docker compose version --short 2>/dev/null) ||
+        fail "Docker Compose isn't installed." "Fix: follow https://docs.docker.com/compose/install/"
+    if older_than "$compose" 2 20 || older_than "$(docker info --format '{{.ServerVersion}}')" 25 0; then
+        fail "This version of Docker is too old. NightShift needs Docker 25 with Compose 2.20, or newer." \
+            "Fix: update Docker, then run this again."
+    fi
+    check_folder
+}
+
+check_folder() {
+    folder=$(docker ps -a --filter "label=com.docker.compose.project=$project" \
+        --format '{{.Label "com.docker.compose.project.working_dir"}}' | head -n 1)
+    if [ -z "$folder" ] || [ ! -d "$folder" ]; then return 0; fi
+    [ "$(cd "$folder" && ls -di .)" = "$(ls -di .)" ] ||
+        fail "NightShift is already set up in another folder, so nothing was changed." \
+            "Fix: cd '$folder', then run ./nightshift there."
+}
+
+check_env() {
+    [ -f .env ] || fail "NightShift isn't set up in this folder yet." "Fix: ./nightshift start"
+    for name in NIGHTSHIFT_OWNER_PASSWORD NIGHTSHIFT_SECRET_KEY NIGHTSHIFT_DB_PASSWORD; do
+        [ -n "$(setting "$name")" ] ||
+            fail "$name is empty in .env." "Fix: put back its value from a backup, or see docs/deploy.md."
+    done
+}
+
+check_data_has_env() {
+    if [ -f .env ] || ! docker volume inspect "${project}_db" >/dev/null 2>&1; then return 0; fi
+    fail "This computer has NightShift data, but .env, the file with its passwords, is missing." \
+        "Fix: put your saved .env back in this folder, or run ./nightshift restore." \
+        "If it's lost for good, run ./scripts/init.sh, then ./nightshift start. Your data is kept."
+}
+
+free_mb() {
+    place=$(docker info --format '{{.DockerRootDir}}')
+    [ -d "$place" ] || place=.
+    df -Pk "$place" | awk 'NR == 2 { print int($4 / 1024) }'
+}
+
+need_space() {
+    free=$(free_mb)
+    [ "$free" -ge "$1" ] ||
+        fail "There isn't enough free disk space: $free MB, and NightShift needs $1 MB." \
+            "Fix: delete files you don't need, then run this again. Nothing was changed."
+}
+
+check_memory() {
+    memory=$(docker info --format '{{.MemTotal}}')
+    case $memory in "" | *[!0-9]*) return 0 ;; esac
+    if [ "$memory" -gt 0 ] && [ "$memory" -lt 900000000 ]; then
+        note "Docker has only $((memory / 1000000)) MB of memory, so NightShift may be slow or stop." \
+            "give Docker at least 1 GB."
+    fi
+}
+
+port_busy() {
+    command -v curl >/dev/null || return 1
+    result=0
+    curl -s --noproxy '*' --max-time 2 -o /dev/null "http://127.0.0.1:$1/" || result=$?
+    [ "$result" -ne 7 ]
+}
+
+free_port() {
+    port=8000
+    while port_busy "$port"; do
+        port=$((port + 1))
+        [ "$port" -le 8020 ] || fail "Ports 8000 to 8020 are all in use." "Fix: close a program that uses one of them."
+    done
+    say "$port"
+}
+
+local_port() {
+    port=$(setting NIGHTSHIFT_PORT)
+    say "${port:-8000}"
+}
+
+check_ports() {
+    case $(service_state app) in
+    missing | exited | created)
+        port=$(local_port)
+        ! port_busy "$port" ||
+            fail "Another program is using port $port." \
+                "Fix: close it, or choose another port: see NIGHTSHIFT_PORT in docs/deploy.md."
+        ;;
+    esac
+    has_profile https || return 0
+    case $(service_state caddy) in
+    missing | exited | created)
+        for port in 80 443; do
+            ! port_busy "$port" ||
+                fail "Another program, probably a web server, is using port $port." "Fix: turn it off, then run this again."
+        done
+        ;;
+    esac
+}
+
+service_state() {
+    id=$(compose_all ps -aq "$1" | head -n 1)
+    if [ -z "$id" ]; then
+        echo missing
+        return
+    fi
+    docker inspect -f \
+        '{{if eq .State.Status "running"}}{{if .State.Health}}{{.State.Health.Status}}{{else}}running{{end}}{{else}}{{.State.Status}}{{end}}' \
+        "$id"
+}
+
+logged() {
+    grep -Eqi "$1" "$log"
+}
+
+explain() {
+    if logged 'port is already allocated|address already in use|ports are not available'; then
+        problem "Another program is using a port that NightShift needs." \
+            "close it, or choose another port: see NIGHTSHIFT_PORT in docs/deploy.md."
+    elif logged 'pool overlaps'; then
+        problem "Another Docker network uses the same addresses as NightShift." \
+            "add NIGHTSHIFT_SUBNET_PREFIX=10.84.84 to .env, then run ./nightshift start"
+    elif logged 'no space left'; then
+        problem "Docker's disk is full." "docker builder prune, which deletes only temporary build files"
+    elif logged 'toomanyrequests'; then
+        problem "Docker Hub is limiting downloads from your network." "wait an hour, or run docker login"
+    elif logged 'no such host|i/o timeout|TLS handshake timeout|network is unreachable|dial tcp|failed to fetch'; then
+        problem "A download failed." "check your internet connection, then run this again"
+    else
+        docker compose logs --no-log-prefix --tail 40 app >"$scratch/app" 2>&1 || :
+        problem "NightShift didn't start." "read the messages below, and docker compose logs app"
+        if grep -q "NightShift can't" "$scratch/app"; then
+            sed -n "/NightShift can't/,\$p" "$scratch/app" | tail -n 8
+        else
+            tail -n 10 "$log"
+            tail -n 10 "$scratch/app"
+        fi
+    fi
+}
+
+compose_up() {
+    docker compose up -d --wait --wait-timeout 180 "$@"
+}
+
+bring_up() {
+    if run "$1" compose_up; then return 0; fi
+    cp "$log" "$scratch/up"
+    if docker compose logs --no-log-prefix --tail 40 app 2>/dev/null | grep -q 'password authentication failed'; then
+        in_db sh -c 'echo "ALTER ROLE nightshift PASSWORD :'\''new'\''" |
+            psql -q -U nightshift -d postgres -v ON_ERROR_STOP=1 -v "new=$POSTGRES_PASSWORD"' >"$log" 2>&1 </dev/null || :
+        if run "The database expected an older password. Matching it to .env" compose_up; then return 0; fi
+        cp "$log" "$scratch/up"
+    fi
+    cp "$scratch/up" "$log"
+    explain >&2
+    return 1
+}
+
+build() {
+    if ! run "$1" docker compose build app; then
+        explain >&2
+        return 1
+    fi
+}
+
+build_if_missing() {
+    if docker image inspect "$image" >/dev/null 2>&1; then return 0; fi
+    need_space 1500
+    build "Building NightShift, which takes a few minutes the first time" || exit 1
+}
+
+turn_on() {
+    build_if_missing
+    check_ports
+    bring_up "Starting NightShift" || exit 1
+}
+
+is_local() {
+    case $1 in http://localhost:* | http://127.0.0.1:*) return 0 ;; esac
+    return 1
+}
+
+has_profile() {
+    case ",$(setting COMPOSE_PROFILES)," in *",$1,"*) return 0 ;; esac
+    return 1
+}
+
+use_address() {
+    before=$(setting NIGHTSHIFT_PUBLIC_URL)
+    change_setting NIGHTSHIFT_PUBLIC_URL "$1"
+    change_setting COMPOSE_PROFILES "$2"
+    check_ports
+    bring_up "Switching to $1" || exit 1
+    if [ "$before" != "$1" ] && ! is_local "$before"; then
+        say "The address changed. Give every agent the new one: $1/mcp"
+    fi
+}
+
+tunnel_address() {
+    compose_all logs --no-log-prefix tunnel 2>/dev/null |
+        grep -Eo 'https://[a-z0-9]+(-[a-z0-9]+)+\.trycloudflare\.com' | tail -n 1
+}
+
+tunnel_problem() {
+    if [ "$(service_state tunnel)" != healthy ]; then
+        if compose_all logs --no-log-prefix --tail 40 tunnel 2>/dev/null | grep -q 'Tunnel not found'; then
+            say "Cloudflare closed the quick tunnel, so its address is gone for good."
+        else
+            say "The quick tunnel has stopped, so its address no longer works."
+        fi
+    elif compose_all logs --no-log-prefix --tail 10 tunnel 2>/dev/null | grep -q 'Tunnel not found'; then
+        say "Cloudflare closed the quick tunnel, so its address is gone for good."
+    elif [ "$(tunnel_address)" != "$(setting NIGHTSHIFT_PUBLIC_URL)" ]; then
+        say "The quick tunnel has a new address that .env doesn't have yet."
+    fi
+}
+
+use_quick_tunnel() {
+    [ -n "$(tunnel_problem)" ] || return 0
+    close tunnel
+    if ! run "Opening a quick tunnel" compose_all up -d --wait --wait-timeout 120 tunnel; then
+        fail "Cloudflare didn't open a tunnel. NightShift still works on this computer." \
+            "Fix: wait a minute, then run ./nightshift start quick. If it keeps failing, use ./nightshift start tailscale."
+    fi
+    url=$(tunnel_address) || :
+    [ -n "$url" ] || fail "The tunnel started but gave no address. See: docker compose logs tunnel"
+    use_address "$url" ""
+}
+
+open_links() {
+    while IFS= read -r line; do
+        say "$line"
+        link=$(printf '%s\n' "$line" | grep -Eo 'https://login\.tailscale\.com/[A-Za-z0-9/?=&_.%-]+') || continue
+        if [ -t 1 ] && is_mac; then open "$link" || :; fi
+    done
+}
+
+tailscale_field() {
+    in_tailscale status --json --peers=false 2>/dev/null | sed -n "s/.*\"$1\": *\"\([^\"]*\)\".*/\1/p" | head -n 1
+}
+
+tailscale_problem() {
+    if [ "$(service_state tailscale)" != healthy ]; then
+        say "Tailscale isn't running."
+    elif [ "$(tailscale_field BackendState)" != Running ]; then
+        say "Tailscale isn't signed in."
+    elif ! in_tailscale funnel status 2>/dev/null | grep -q 'Funnel on'; then
+        say "Tailscale is signed in, but Funnel, which makes the address public, isn't approved."
+    elif [ "https://$(tailscale_field DNSName | sed 's/\.$//')" != "$(setting NIGHTSHIFT_PUBLIC_URL)" ]; then
+        say "Tailscale's address isn't the one in .env."
+    fi
+}
+
+use_tailscale() {
+    if ! run "Starting Tailscale" compose_all up -d --wait --wait-timeout 120 tailscale; then
+        explain >&2
+        exit 1
+    fi
+    if [ "$(tailscale_field BackendState)" != Running ]; then
+        say "Tailscale needs you to sign in or create a free account. Open the link and approve. This continues by itself."
+    fi
+    in_tailscale up --hostname=nightshift --accept-dns=false --timeout=10m 2>&1 | open_links
+    [ "$(tailscale_field BackendState)" = Running ] ||
+        fail "Tailscale isn't signed in yet." "Fix: ./nightshift start tailscale, then approve the link."
+    if ! in_tailscale funnel status 2>/dev/null | grep -q 'Funnel on'; then
+        say "Tailscale may ask you to allow Funnel, which makes the address public. If a link appears, open it and approve."
+    fi
+    in_tailscale funnel --bg --yes http://app:8000 2>&1 | open_links
+    in_tailscale funnel status | grep -q 'Funnel on' ||
+        fail "Funnel isn't on yet." "Fix: ./nightshift start tailscale, then approve the link."
+    name=$(tailscale_field DNSName)
+    [ -n "$name" ] || fail "Tailscale is on but gave no address. See: docker compose logs tailscale"
+    close tunnel
+    use_address "https://${name%.}" tailscale
+}
+
+public_ip() {
+    answer=$(curl -fsS --max-time 8 -H 'accept: application/dns-json' \
+        "https://1.1.1.1/dns-query?name=$1&type=A" 2>/dev/null ||
+        curl -fsS --max-time 8 "https://8.8.8.8/resolve?name=$1&type=A" 2>/dev/null) || return 0
+    ip=$(printf '%s\n' "$answer" | grep -Eo '"data": *"[0-9]+(\.[0-9]+){3}"' | head -n 1 | tr -cd '0-9.') || :
+    say "${ip:-none}"
+}
+
+is_nightshift() {
+    curl -fsS --max-time 15 "$@" 2>/dev/null | grep -Eq '"status": *"ok"'
+}
+
+outside_state() {
+    host=${1#https://}
+    port=443
+    case $host in *:*) port=${host##*:} ;; esac
+    host=${host%%:*}
+    command -v curl >/dev/null || {
+        echo unchecked
+        return
+    }
+    ip=$(public_ip "$host")
+    case $ip in
+    "") echo offline ;;
+    none) echo unknown ;;
+    *) if is_nightshift --resolve "$host:$port:$ip" "$1/healthz"; then echo works; else echo silent; fi ;;
+    esac
+}
+
+here_state() {
+    result=0
+    curl -s --max-time 15 -o /dev/null "$1/healthz" || result=$?
+    case $result in
+    0) echo works ;;
+    6) echo unknown ;;
+    *) echo silent ;;
+    esac
+}
+
+report_here() {
+    case $(here_state "$1") in
+    works) ok "The address works, from outside and from this computer" ;;
+    unknown)
+        if is_mac; then
+            flush="sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder"
+        else
+            flush="sudo resolvectl flush-caches"
+        fi
+        note "The address works, but this computer still remembers that it didn't exist." \
+            "wait 10 minutes, or run: $flush"
+        ;;
+    *)
+        note "The address works from outside, but this computer can't open it." \
+            "try another browser or network. A VPN or firewall may be blocking it."
+        ;;
+    esac
+}
+
+report_address() {
+    case $(outside_state "$1") in
+    works) report_here "$1" ;;
+    unchecked) note "Can't check the public address, because curl isn't installed." "open $1 on your phone" ;;
+    offline) problem "This computer seems to be offline, so agents can't reach NightShift." "check your internet connection" ;;
+    unknown)
+        case $1 in
+        *.ts.net) problem "The address isn't public yet. A new one can take 10 minutes." "wait, then run ./nightshift status" ;;
+        *.trycloudflare.com) problem "The quick tunnel's address no longer exists." "./nightshift start quick" ;;
+        *) problem "Public DNS doesn't know ${1#https://}." "add a DNS A record for it that points at this server" ;;
+        esac
+        ;;
+    silent)
+        case $1 in
+        *.ts.net) problem "The address exists but doesn't answer yet. A new one can take 10 minutes." \
+            "wait, then run ./nightshift start" ;;
+        *.trycloudflare.com) problem "The quick tunnel's address doesn't answer." "./nightshift start quick" ;;
+        *) problem "NightShift doesn't answer at $1." \
+            "open ports 80 and 443, check the DNS record, then see docker compose logs caddy" ;;
+        esac
+        ;;
+    esac
+}
+
+wait_until_public() {
+    tries=0
+    while [ "$tries" -lt 18 ]; do
+        case $(outside_state "$1") in unknown | silent) sleep 10 ;; *) return 0 ;; esac
+        tries=$((tries + 1))
+    done
+    return 1
+}
+
+check_sleep() {
+    if ! is_mac || ! command -v pmset >/dev/null; then return 0; fi
+    minutes=$(pmset -g | awk '$1 == "sleep" { print $2; exit }')
+    case $minutes in "" | 0 | *[!0-9]*) return 0 ;; esac
+    note "This Mac goes to sleep after $minutes minutes of rest, and agents can't reach it then." \
+        "keep it plugged in with the lid open, and run: sudo pmset -c sleep 0"
+}
+
+ask_address() {
+    say "" "Agents that run in the cloud need a public address to reach NightShift. Which one?" "" \
+        "  1  A free one that stays the same. You sign in to Tailscale in your browser. (recommended)" \
+        "  2  A temporary one, to try it out. No account, but it can stop at any time." \
+        "  3  My own domain. This computer is a server with ports 80 and 443 open." \
+        "  4  None. Only this computer." ""
+    while :; do
+        printf 'Choose 1, 2, 3 or 4 [1]: '
+        IFS= read -r answer || fail "" "Nothing was changed."
+        case $answer in
+        "" | 1) choice=tailscale ;;
+        2) choice=quick ;;
+        3)
+            printf 'Your domain, such as nightshift.example.com: '
+            IFS= read -r choice || fail "" "Nothing was changed."
+            [ -n "$choice" ] || continue
+            ;;
+        4) choice=local ;;
+        *) continue ;;
+        esac
+        return
+    done
+}
+
+check_choice() {
+    case $choice in
+    "" | tailscale | quick | local) return ;;
+    http://*) fail "Your own domain needs https, such as https://nightshift.example.com" ;;
+    https://*) ;;
+    *.*) choice=https://$choice ;;
+    *) fail "start doesn't know '$choice'. Run ./nightshift to see what you can do." ;;
+    esac
+    choice=${choice%/}
+    valid_url "$choice" || fail "Give an address such as https://nightshift.example.com, not: $choice"
+}
+
+check_replaceable() {
+    if [ -z "$choice" ] || [ "$choice" = "$1" ]; then return 0; fi
+    case $1 in
+    http://localhost:* | http://127.0.0.1:* | https://*.trycloudflare.com) ;;
+    https://*.ts.net)
+        [ "$choice" != quick ] ||
+            fail "Tailscale already gives you an address that stays the same, so nothing was changed." \
+                "To replace it with a temporary one, run ./nightshift start local first."
+        ;;
+    *)
+        fail "NIGHTSHIFT_PUBLIC_URL in .env is '$1'. This would replace it, so nothing was changed." \
+            "To use another address, edit .env, then run ./nightshift start."
+        ;;
+    esac
+}
+
+start() {
+    choice=${1:-}
+    check_choice
+    open_docker
+    check_docker
+    check_data_has_env
+    check_memory
+    if [ -f .env ]; then
+        check_env
+        current=$(setting NIGHTSHIFT_PUBLIC_URL)
+    else
+        current=http://localhost:8000
+    fi
+    if [ -z "$choice" ] && is_local "$current" && [ -t 0 ]; then
+        ask_address
+        check_choice
+    fi
+    check_replaceable "$current"
+    if [ ! -f .env ]; then
+        case $choice in
+        https://*) create_env "$choice" ;;
+        *)
+            port=$(free_port)
+            [ "$port" = 8000 ] || say "Port 8000 is taken by another program, so NightShift uses $port."
+            create_env "http://localhost:$port"
+            ;;
+        esac
+        current=$(setting NIGHTSHIFT_PUBLIC_URL)
+    fi
+
+    target=$current
+    profile=https
+    case $choice in
+    https://*) target=$choice ;;
+    local)
+        profile=
+        close tunnel tailscale
+        is_local "$current" || target=http://localhost:$(local_port)
+        ;;
+    esac
+    if [ "$target" != "$current" ]; then
+        close tunnel tailscale
+        build_if_missing
+        use_address "$target" "$profile"
+    else
+        turn_on
+    fi
+    case $choice in
+    tailscale) use_tailscale ;;
+    quick) use_quick_tunnel ;;
+    "")
+        case $current in
+        https://*.trycloudflare.com) use_quick_tunnel ;;
+        *) if has_profile tailscale; then use_tailscale; fi ;;
+        esac
+        ;;
+    esac
+    welcome
+}
+
+welcome() {
+    url=$(setting NIGHTSHIFT_PUBLIC_URL)
+    say "" "NightShift is running." "" "  Web UI:   $url" "  MCP URL:  $url/mcp" \
+        "  Password: run ./nightshift password show" ""
+    case $url in
+    https://*)
+        run "Checking the address. A new one can take a few minutes, so don't open it yet" wait_until_public "$url" || :
+        report_address "$url"
+        check_sleep
+        say ""
+        ;;
+    esac
+    say "Next: open the web UI, sign in, add an agent on the Agents page, and create a goal."
+    if is_local "$url"; then
+        say "Agents in the cloud can't reach this address. When you want that, run ./nightshift start tailscale"
+    fi
+}
+
+day() {
+    date -d "$1 days" +%Y-%m-%d 2>/dev/null || date -v"$1"d +%Y-%m-%d 2>/dev/null || :
+}
+
+before() {
+    [ -n "$1" ] && [ -n "$2" ] && [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort | head -n 1)" = "$1" ]
+}
+
+report_app() {
+    db=$(service_state db)
+    app=$(service_state app)
+    if [ "$db" = healthy ] && [ "$app" = healthy ]; then
+        ok "NightShift is running"
+        [ "$(docker compose exec -T app printenv NIGHTSHIFT_PUBLIC_URL </dev/null)" = "$(setting NIGHTSHIFT_PUBLIC_URL)" ] ||
+            problem ".env has a new address that NightShift doesn't use yet." "./nightshift start"
+        return
+    fi
+    case $app in
+    missing | exited | created) problem "NightShift is turned off." "./nightshift start" ;;
+    starting) problem "NightShift is still starting." "wait a minute, then run ./nightshift status" ;;
+    *)
+        : >"$log"
+        explain
+        ;;
+    esac
+    return 1
+}
+
+report_tunnel() {
+    case $1 in
+    https://*.trycloudflare.com)
+        found=$(tunnel_problem)
+        [ -z "$found" ] || {
+            problem "$found" "./nightshift start quick, then give every agent the new address"
+            return 1
+        }
+        ok "The quick tunnel is open"
+        return
+        ;;
+    esac
+    [ "$(service_state tunnel)" = missing ] || note "An old quick tunnel is left over." "docker compose --profile tunnel rm -sf tunnel"
+    if has_profile https && [ "$(service_state caddy)" != running ]; then
+        problem "Caddy, which answers at your domain, isn't running." "./nightshift start"
+        return 1
+    fi
+    has_profile tailscale || return 0
+    found=$(tailscale_problem)
+    [ -z "$found" ] || {
+        problem "$found" "./nightshift start tailscale"
+        return 1
+    }
+    expiry=$(tailscale_field KeyExpiry | cut -c 1-10)
+    if before "$expiry" "$(day +30)"; then
+        note "Tailscale signs you out on $expiry, and the address stops working then." \
+            "choose Disable key expiry for nightshift at https://login.tailscale.com/admin/machines"
+    else
+        ok "Tailscale is signed in${expiry:+, until $expiry}"
+    fi
+}
+
+report_backup() {
+    last=$(backup_names | tail -n 1)
+    if [ -z "$last" ]; then
+        note "There's no backup yet." "./nightshift backup"
+    elif before "$(printf '%s' "$last" | cut -c 1-10)" "$(day -7)"; then
+        note "The last backup is from $last." "./nightshift backup"
+    else
+        ok "The last backup is from $last"
+    fi
+}
+
+status() {
+    check_docker
+    check_data_has_env
+    check_env
+    url=$(setting NIGHTSHIFT_PUBLIC_URL)
+    say "NightShift at $url" ""
+    ok "Docker is running"
+    if report_app; then
+        case $url in
+        https://*) if report_tunnel "$url"; then report_address "$url"; fi ;;
+        *) if is_local "$url"; then
+            [ "$(service_state tunnel)" = missing ] ||
+                note "A quick tunnel is open, but .env has a local address." "./nightshift start local"
+            ok "Only this computer can open it"
+        fi ;;
+        esac
+    fi
+    case $url in https://*) check_sleep ;; esac
+    report_backup
+    case $(ls -l .env) in
+    -???------*) ;;
+    *) problem "Other users of this computer can read .env, which holds your password." "chmod 600 .env" ;;
+    esac
+    free=$(free_mb)
+    [ "$free" -ge 500 ] || problem "Only $free MB of disk space is left." "delete files you don't need"
+    say ""
+    if [ "$problems" -gt 0 ]; then
+        say "Something needs fixing. Each problem above says how."
+        exit 1
+    fi
+    say "Everything needed is working."
+}
+
+backup_names() {
+    for found in backups/*[0-9]/nightshift.dump; do
+        [ ! -f "$found" ] || basename "$(dirname "$found")"
+    done
+}
+
+start_db() {
+    [ "$(service_state db)" != healthy ] || return 0
+    if ! run "Starting the database" compose_up db; then
+        explain >&2
+        return 1
+    fi
+}
+
+make_backup() {
+    start_db || return 1
+    name=$(date +%Y-%m-%d-%H%M%S)${1:-}
+    while [ -e "backups/$name" ]; do
+        sleep 1
+        name=$(date +%Y-%m-%d-%H%M%S)${1:-}
+    done
+    partial=$(umask 077 && mkdir -p backups && mktemp -d backups/.partial-XXXXXX) || return 1
+    say "Saving your data"
+    if ! (
+        umask 077
+        in_db pg_dump -U nightshift -Fc nightshift >"$partial/nightshift.dump" 2>"$log" </dev/null &&
+            in_db pg_restore --list <"$partial/nightshift.dump" >/dev/null 2>"$log" &&
+            cp .env "$partial/env"
+    ); then
+        say "The backup didn't work, and nothing was changed." "$(tail -n 5 "$log")" >&2
+        return 1
+    fi
+    mv "$partial" "backups/$name"
+    partial=
+}
+
+backup() {
+    check_docker
+    check_data_has_env
+    check_env
+    make_backup || exit 1
+    say "Saved in backups/$name." \
+        "Copy that folder to another computer or drive. It holds your data and passwords, so keep it private."
+}
+
+load_dump() {
+    in_db dropdb -U nightshift --if-exists --force nightshift_new </dev/null &&
+        in_db createdb -U nightshift nightshift_new </dev/null &&
+        in_db pg_restore -U nightshift -d nightshift_new --exit-on-error <"$1" &&
+        in_db dropdb -U nightshift --if-exists --force nightshift_old </dev/null
+}
+
+swap_databases() {
+    in_db psql -q -U nightshift -d postgres -v ON_ERROR_STOP=1 \
+        -c "ALTER DATABASE nightshift RENAME TO $1; ALTER DATABASE $2 RENAME TO nightshift" </dev/null
+}
+
+undo_restore() {
+    say "Going back to the data you had."
+    if {
+        docker compose stop app && swap_databases nightshift_new nightshift_old && compose_up
+    } >"$log" 2>&1 </dev/null; then
+        say "NightShift is running with the data you had."
+    else
+        say "That didn't work either. Your data is safe${name:+ in backups/$name}. Run ./nightshift status."
+    fi
+}
+
+find_backup() {
+    case $1 in
+    latest) wanted=backups/$(backup_names | tail -n 1) ;;
+    *) if [ -e "$1" ]; then wanted=${1%/}; else wanted=backups/$1; fi ;;
+    esac
+    if [ -f "$wanted/nightshift.dump" ]; then
+        dump=$wanted/nightshift.dump
+    elif [ -f "$wanted" ]; then
+        dump=$wanted
+    else
+        fail "There's no backup called '$1'. Run ./nightshift restore to see them."
+    fi
+}
+
+restore() {
+    wanted=
+    agreed=
+    for argument in "$@"; do
+        case $argument in --yes) agreed=yes ;; *) wanted=$argument ;; esac
+    done
+    if [ -z "$wanted" ]; then
+        names=$(backup_names)
+        [ -n "$names" ] || fail "There's no backup in the backups folder." "To make one, run ./nightshift backup"
+        say "$names" "" "To bring one back, run ./nightshift restore followed by its name, or by latest."
+        return
+    fi
+    find_backup "$wanted"
+    check_docker
+    if [ -f .env ]; then check_env; elif [ ! -f "$wanted/env" ]; then
+        fail ".env is missing, and this backup doesn't have it." "Fix: put your saved .env in this folder first."
+    fi
+    if [ -z "$agreed" ]; then
+        [ -t 0 ] || fail "This replaces everything in NightShift with the backup. To agree, add --yes."
+        printf 'This replaces everything in NightShift with %s. Type yes to continue: ' "$wanted"
+        IFS= read -r answer || :
+        [ "${answer:-}" = yes ] || fail "Nothing was changed."
+    fi
+    if [ ! -f .env ]; then
+        (
+            umask 077
+            set -C
+            cat "$wanted/env" >.env
+        )
+        say "Put back .env from the backup."
+    elif [ -f "$wanted/env" ] && ! grep -qxF "NIGHTSHIFT_SECRET_KEY=$(setting NIGHTSHIFT_SECRET_KEY)" "$wanted/env"; then
+        say "This backup was made with another secret key. If you use wake-up keys, add them again afterwards."
+    fi
+    build_if_missing
+    start_db || exit 1
+    in_db pg_restore --list <"$dump" >/dev/null 2>&1 || fail "$dump is damaged or isn't a backup. Nothing was changed."
+    if in_db psql -tA -U nightshift -d nightshift -c "SELECT to_regclass('goals')" 2>/dev/null </dev/null | grep -q goals; then
+        make_backup -before-restore || exit 1
+        say "What you have now is saved in backups/$name"
+    fi
+    if ! load_dump "$dump" >"$log" 2>&1; then
+        tail -n 5 "$log" >&2
+        fail "The backup couldn't be read, so nothing was changed."
+    fi
+    if ! run "Stopping NightShift for a moment" docker compose stop app || ! swap_databases nightshift_old nightshift_new; then
+        compose_up >"$log" 2>&1 </dev/null || :
+        fail "The backup couldn't be put in place, so your data is unchanged." "Fix: ./nightshift status"
+    fi
+    undo=undo_restore
+    bring_up "Starting NightShift with the backup" || exit 1
+    undo=
+    in_db dropdb -U nightshift --if-exists --force nightshift_old >/dev/null 2>&1 </dev/null || :
+    say "The backup is back. Your password is still the one in .env." "To check the address, run ./nightshift status"
+}
+
+undo_code() {
+    say "Going back to the version you had." >&2
+    if {
+        git reset -q --keep "$previous" && docker tag "$image:previous" "$image" && compose_up
+    } >"$log" 2>&1 </dev/null; then
+        say "NightShift is running as before." >&2
+    else
+        say "That didn't work. Your data is unchanged. Run ./nightshift status to see what's wrong." >&2
+    fi
+}
+
+undo_update() {
+    say "Going back to the version and the data you had." >&2
+    if {
+        docker compose stop app && git reset -q --keep "$previous" && docker tag "$image:previous" "$image" &&
+            compose_up db && load_dump "backups/$name/nightshift.dump" &&
+            swap_databases nightshift_old nightshift_new && compose_up
+    } >"$log" 2>&1 </dev/null; then
+        in_db dropdb -U nightshift --if-exists --force nightshift_old >/dev/null 2>&1 </dev/null || :
+        say "NightShift is running as before. Nothing was lost." >&2
+    else
+        say "That didn't work. Your data is safe in backups/$name." \
+            "Fix: git reset --keep $previous, docker compose build app, then ./nightshift restore $name" >&2
+    fi
+}
+
+update() {
+    command -v git >/dev/null || fail "Updating needs git, which isn't installed."
+    git rev-parse --verify -q '@{upstream}' >/dev/null 2>&1 ||
+        fail "This copy of NightShift doesn't follow a published version, so it can't update itself." \
+            "Fix: get NightShift with git clone, and copy your .env and backups folder into it."
+    [ -z "$(git status --porcelain --untracked-files=no)" ] ||
+        fail "Some of NightShift's own files were changed, so nothing was updated." \
+            "Fix: git stash, which puts your changes aside. To see them: git status"
+    check_docker
+    check_data_has_env
+    check_env
+    build_if_missing
+    need_space 700
+    previous=$(git rev-parse HEAD)
+    docker tag "$image" "$image:previous"
+    if ! run "Downloading the newest version" git pull --ff-only; then
+        tail -n 5 "$log" >&2
+        fail "The download didn't work, so nothing was changed."
+    fi
+    undo=undo_code
+    build "Building it" || exit 1
+    if [ "$previous" = "$(git rev-parse HEAD)" ] && [ "$(service_state app)" = healthy ] &&
+        [ "$(docker inspect -f '{{.Image}}' "$(docker compose ps -q app)")" = "$(docker image inspect -f '{{.Id}}' "$image")" ]; then
+        undo=
+        docker image rm "$image:previous" >/dev/null 2>&1 || :
+        say "You already have the newest version."
+        return
+    fi
+    run "Stopping NightShift for a moment" docker compose stop app
+    make_backup || exit 1
+    undo=undo_update
+    if ! bring_up "Starting the new version"; then
+        say "The new version didn't start." >&2
+        exit 1
+    fi
+    undo=
+    docker image rm "$image:previous" >/dev/null 2>&1 || :
+    say "Updated to $(git log -1 --format='%h, %s'). The backup from before is backups/$name."
+}
+
+read_password() {
+    if [ ! -t 0 ]; then
+        IFS= read -r new || [ -n "$new" ]
+        return
+    fi
+    say "Type a new password of at least 12 characters, or press Enter to get a random one. It stays hidden."
+    echo_off=yes
+    stty -echo
+    printf 'New password: '
+    IFS= read -r new
+    again=
+    if [ -n "$new" ]; then
+        printf '\nOnce more: '
+        IFS= read -r again
+    fi
+    stty echo
+    echo_off=
+    echo
+    [ "$new" = "$again" ] || fail "The two didn't match, so nothing was changed."
+}
+
+password() {
+    [ -f .env ] || fail "NightShift isn't set up in this folder yet." "Fix: ./nightshift start"
+    case ${1:-} in
+    "")
+        say "  ./nightshift password show     Show it on this screen" \
+            "  ./nightshift password change   Choose a new one"
+        ;;
+    show) setting NIGHTSHIFT_OWNER_PASSWORD ;;
+    change)
+        check_docker
+        new=
+        read_password || :
+        [ -n "$new" ] || new=$(random_hex 12)
+        case $new in *[\'\\]* | *[[:cntrl:]]*) fail "The password can't contain ' or \\. Nothing was changed." ;; esac
+        [ "${#new}" -ge 12 ] || fail "The password needs at least 12 characters. Nothing was changed."
+        change_setting NIGHTSHIFT_OWNER_PASSWORD "'$new'"
+        case $(service_state app) in
+        missing | exited | created) ;;
+        *) bring_up "Restarting NightShift with the new password" || exit 1 ;;
+        esac
+        say "The password is changed, and every browser is signed out. Agents stay connected." \
+            "To see it, run ./nightshift password show"
+        ;;
+    *) fail "Use ./nightshift password show or ./nightshift password change" ;;
+    esac
+}
+
+stop() {
+    check_docker
+    check_data_has_env
+    check_env
+    if ! run "Stopping NightShift" compose_all stop; then
+        tail -n 5 "$log" >&2
+        exit 1
+    fi
+    say "NightShift is off, and stays off after a restart. Your data is kept." "To turn it on again, run ./nightshift start"
+}
+
+main() {
+    trap finish EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM HUP
+    command=${1:-help}
+    [ $# -eq 0 ] || shift
+    case $command in
+    start | backup | restore | status | update | password | stop) "$command" "$@" ;;
+    init)
+        create_env "${1:-http://localhost:8000}"
+        say "To see your password, run ./nightshift password show" "Next: ./nightshift start"
+        ;;
+    help | -h | --help) usage ;;
+    *)
+        usage >&2
+        exit 1
+        ;;
+    esac
+}
+
+main "$@"; exit

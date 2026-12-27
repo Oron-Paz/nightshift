@@ -18,7 +18,7 @@ def text_of(page: str) -> str:
 def test_every_page_says_what_to_do_when_empty(owner):
     assert "Start with a goal" in owner.get("/").text
     assert "You have no agents yet" in owner.get("/goals/new").text
-    assert "Each always-on agent you connect" in owner.get("/agents").text
+    assert "Pick the agent you already use" in owner.get("/agents").text
 
 
 def test_home_shows_progress_and_what_is_missing(owner, database, clock, make_agent, make_goal):

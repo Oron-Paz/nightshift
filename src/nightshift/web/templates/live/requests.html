@@ -7,24 +7,59 @@
   <button class="primary">Send answer</button>
 </div>
 {% endmacro %}
+{% macro picks(approval, decision, name) %}
+<form class="picks" method="post" action="/approvals/{{ approval.id }}/pick" aria-label="Options from {{ name }}">
+  {{ parts.csrf() }}<input type="hidden" name="back" value="{{ back }}">
+  {% set cards = cards_for(decision.choices | map(attribute="link") | select | join("\n")) %}
+  {% set has_pictures = cards | selectattr("picture") | list %}
+  {% for choice in decision.choices %}
+  {% set card = cards | selectattr("link.text", "equalto", choice.link) | first %}
+  <div class="pick{{ " is-recommended" if choice.recommended }}">
+    {% if has_pictures %}<span class="link-picture" aria-hidden="true">{% if card and card.picture %}<img src="{{ card.picture }}" alt="" loading="lazy" decoding="async">{% else %}{{ choice.name[0] }}{% endif %}</span>{% endif %}
+    <div class="pick-words">
+      {% if choice.recommended %}<p class="pick-tag">Recommended</p>{% endif %}
+      <h4 id="pick-{{ approval.id }}-{{ loop.index0 }}" dir="auto">{{ choice.name }}</h4>
+      <p class="pick-fact" dir="auto">{{ choice.fact }}</p>
+      <p class="pick-why" dir="auto">{{ choice.why }}</p>
+      {% if choice.link %}<a href="{{ choice.link }}" target="_blank" rel="noopener noreferrer nofollow">{{ choice.link | host }}<span class="visually-hidden">, opens in a new tab</span></a>{% endif %}
+    </div>
+    <button {% if choice.recommended %}class="primary"{% endif %} name="pick" value="{{ loop.index0 }}" aria-describedby="pick-{{ approval.id }}-{{ loop.index0 }}">Pick this</button>
+  </div>
+  {% endfor %}
+</form>
+{% endmacro %}
 {% macro card(approval, name, decision) %}
 {% set key = approval.id | string %}
 {% set refused = rejected and rejected.form == key %}
 <article class="request" id="request-{{ approval.id }}">
   <header>
     {{ parts.avatar(name) }}
-    <h3><bdi>{{ name }}</bdi> (agent) {{ "wants your approval" if decision else "has a question" }}</h3>
+    <h3><bdi>{{ name }}</bdi> (agent) {% if decision and decision.choices %}wants you to pick one{% elif decision %}wants your approval{% else %}has a question{% endif %}</h3>
     <p class="meta">{% if goal_titles %}<a href="/goals/{{ approval.goal_id }}"><bdi>{{ goal_titles[approval.goal_id] }}</bdi></a>, {% endif %}{{ parts.ago(approval.created_at) }}</p>
   </header>
   <figure class="said">
     <figcaption><bdi>{{ name }}</bdi> (agent) wrote</figcaption>
-    <blockquote dir="auto"><strong>{{ decision.summary if decision else approval.question }}</strong></blockquote>
-    {% if decision %}<blockquote dir="auto">{{ decision.rationale }}</blockquote>{% endif %}
+    <blockquote class="ask" dir="auto">{{ parts.linked(decision.summary if decision else approval.question) }}</blockquote>
+    {% if decision %}{{ parts.folding("why-" ~ approval.id, decision.rationale) }}{% endif %}
   </figure>
+  {{ parts.link_cards(decision.summary ~ "\n" ~ decision.rationale if decision else approval.question) }}
+  {% if decision and decision.choices %}
+  {{ picks(approval, decision, name) }}
+  {% endif %}
   <form method="post" action="/approvals/{{ approval.id }}/{{ "decision" if decision else "answer" }}">
     {{ parts.csrf() }}<input type="hidden" name="back" value="{{ back }}">
     {{ parts.problem(key) }}
-    {% if decision %}
+    {% if decision and decision.choices %}
+    <details class="more" id="own-{{ approval.id }}" {% if refused %}open{% endif %}>
+      <summary>None of these</summary>
+      <div class="reply">
+        <label for="note-{{ approval.id }}">What would suit you better? (optional)</label>
+        <textarea id="note-{{ approval.id }}" name="note" rows="2" maxlength="{{ limits.ANSWER }}" {{ parts.describe(key) }}>
+{{ parts.typed(key, "note") }}</textarea>
+        <button name="verdict" value="reject">Turn them all down</button>
+      </div>
+    </details>
+    {% elif decision %}
     <div class="verdict">
       <details class="more" id="own-{{ approval.id }}" {% if refused %}open{% endif %}>
         <summary>Add a note</summary>

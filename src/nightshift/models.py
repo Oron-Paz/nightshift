@@ -93,7 +93,13 @@ def one_of(column: str, values: type[StrEnum]) -> CheckConstraint:
 
 
 class Base(DeclarativeBase):
-    type_annotation_map = {datetime: DateTime(timezone=True), str: Text, dict[str, Any]: JSONB, list[str]: JSONB}
+    type_annotation_map = {
+        datetime: DateTime(timezone=True),
+        str: Text,
+        dict[str, Any]: JSONB,
+        list[str]: JSONB,
+        list[dict[str, Any]]: JSONB,
+    }
 
 
 Base.metadata.naming_convention = {
@@ -142,6 +148,16 @@ class Wait(Base):
     finished_at: Mapped[datetime | None]
     reply: Mapped[str]
     woken_by_agent: Mapped[bool] = mapped_column(default=False)
+    held: Mapped[bool] = mapped_column(default=False)
+
+
+class Invite(Base):
+    __tablename__ = "invites"
+
+    agent_id: Mapped[UUID] = mapped_column(ForeignKey("agents.id"), primary_key=True)
+    code_hash: Mapped[str] = mapped_column(unique=True)
+    expires_at: Mapped[datetime]
+    used_at: Mapped[datetime | None]
 
 
 class Goal(Base):
@@ -189,6 +205,19 @@ class Task(Base):
     created_at: Mapped[datetime]
 
 
+class Activity(Base):
+    """What an agent says it's doing right now. One row for each agent, replaced each time."""
+
+    __tablename__ = "activities"
+
+    agent_id: Mapped[UUID] = mapped_column(ForeignKey("agents.id"), primary_key=True)
+    goal_id: Mapped[UUID] = mapped_column(ForeignKey("goals.id"))
+    task_id: Mapped[UUID | None] = mapped_column(ForeignKey("tasks.id"))
+    text: Mapped[str]
+    page: Mapped[str | None]
+    said_at: Mapped[datetime]
+
+
 class Decision(Base):
     __tablename__ = "decisions"
     __table_args__ = (one_of("status", DecisionStatus),)
@@ -198,9 +227,15 @@ class Decision(Base):
     proposed_by: Mapped[UUID] = mapped_column(ForeignKey("agents.id"))
     summary: Mapped[str]
     rationale: Mapped[str]
+    choices: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
+    picked: Mapped[int | None]
     status: Mapped[str] = mapped_column(default=DecisionStatus.PROPOSED)
     created_at: Mapped[datetime]
     resolved_at: Mapped[datetime | None]
+
+    @property
+    def pick(self) -> dict[str, Any] | None:
+        return self.choices[self.picked] if self.choices and self.picked is not None else None
 
 
 class Approval(Base):
@@ -280,6 +315,38 @@ class Preferences(Base):
     tasks_per_agent: Mapped[int]
     agents_write_guides: Mapped[bool]
     agent_wakes_per_day: Mapped[int]
+    show_link_previews: Mapped[bool]
+
+
+class LinkPreview(Base):
+    """What a linked page says about itself. The text and picture come from that site, and only the owner sees them."""
+
+    __tablename__ = "link_previews"
+
+    url: Mapped[str] = mapped_column(unique=True)
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    asked_at: Mapped[datetime]
+    fetched_at: Mapped[datetime | None]
+    title: Mapped[str]
+    description: Mapped[str]
+    price: Mapped[str]
+    site: Mapped[str]
+    landed_on: Mapped[str]
+    picture: Mapped[bytes | None] = mapped_column(deferred=True)
+    picture_type: Mapped[str | None]
+
+
+class OwnerVisit(Base):
+    """When the owner was last here, and the absence that Home should recap, in a single row."""
+
+    __tablename__ = "owner_visit"
+    __table_args__ = (CheckConstraint("id = 1", name="one_row"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    last_seen_at: Mapped[datetime]
+    left_at: Mapped[datetime | None]
+    returned_at: Mapped[datetime | None]
+    recap_until: Mapped[datetime | None]
 
 
 class IdempotencyRecord(Base):

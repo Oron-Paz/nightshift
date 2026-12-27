@@ -1,3 +1,4 @@
+import logging
 import socket
 from ipaddress import IPv4Address
 from typing import Any
@@ -10,8 +11,10 @@ from nightshift.errors import Invalid
 
 MAX_URL = 1000
 
+logging.getLogger("httpx2").setLevel(logging.WARNING)
 
-def split_url(url: str, refusal: str) -> SplitResult:
+
+def split_url(url: str, refusal: str, *, needs_path: bool = True) -> SplitResult:
     invalid = Invalid(refusal)
     if len(url) > MAX_URL or not url.isascii() or not url.isprintable() or set(url) & set(" \\#"):
         raise invalid
@@ -23,7 +26,7 @@ def split_url(url: str, refusal: str) -> SplitResult:
     has_dot_segments = bool({".", ".."} & set(parts.path.split("/")))
     if parts.scheme != "https" or not parts.hostname or "@" in parts.netloc or port not in (None, 443):
         raise invalid
-    if parts.path in ("", "/") or has_dot_segments:
+    if has_dot_segments or (needs_path and parts.path in ("", "/")):
         raise invalid
     return parts
 

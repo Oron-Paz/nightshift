@@ -1,0 +1,36 @@
+{% import "parts.html" as parts with context %}
+<div id="recap" hx-get="/recap" hx-trigger="visibilitychange from:document" hx-swap="outerHTML">
+{% if recap %}
+<section class="recap latest" aria-labelledby="recap-title">
+  <div class="page-head">
+    <h2 id="recap-title">While you were away</h2>
+    <form method="post" action="/recap/dismiss">{{ parts.csrf() }}<button class="quiet">Dismiss</button></form>
+  </div>
+  <ol>
+    {% for line in recap.lines %}
+    <li>
+      {{ parts.avatar(line.actor) }}
+      <a href="{{ line.link }}">
+        <span class="what"><bdi class="actor">{{ line.actor }}</bdi><span class="visually-hidden"> (agent)</span>
+          {% if line.kind == "finished" %}finished {% if line.count > 1 %}{{ line.count }} tasks{% else %}<q dir="auto">{{ line.subject }}</q>{% endif %}
+          {% else %}decided {% if line.count > 1 %}{{ line.count }} things{% else %}on <q dir="auto">{{ line.subject }}</q>{% endif %}{% endif %}
+        </span>
+        <span class="meta" dir="auto">{{ goal_titles[line.goal_id] }}</span>
+      </a>
+    </li>
+    {% endfor %}
+    {% if recap.hidden %}<li class="meta">And {{ recap.hidden }} more, under your goals.</li>{% endif %}
+    {% if recap.waiting %}
+    <li>
+      <span class="recap-dot" aria-hidden="true"></span>
+      <a href="{{ recap.waiting.link }}">
+        <span class="what">{% for actor in recap.waiting.actors %}{% if not loop.first %}{{ " and " if loop.last else ", " }}{% endif %}<bdi class="actor">{{ actor }}</bdi><span class="visually-hidden"> (agent)</span>{% endfor %}{{ " " }}
+          {%- if recap.waiting.count == 1 %}needs your answer: <q dir="auto">{{ recap.waiting.question }}</q>{% else %}{{ "needs" if recap.waiting.actors | length == 1 else "need" }} {{ recap.waiting.count }} answers from you{% endif %}
+        </span>
+      </a>
+    </li>
+    {% endif %}
+  </ol>
+</section>
+{% endif %}
+</div>

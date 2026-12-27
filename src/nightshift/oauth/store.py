@@ -21,6 +21,7 @@ REQUEST_LIFETIME = timedelta(minutes=10)
 CODE_LIFETIME = timedelta(minutes=5)
 ACCESS_LIFETIME = timedelta(hours=1)
 REFRESH_LIFETIME = timedelta(days=30)
+REFRESH_RETRY = timedelta(minutes=1)
 
 MAX_UNUSED_CLIENTS = 100
 UNUSED_CLIENT_LIFETIME = timedelta(days=7)
@@ -101,6 +102,10 @@ def start_request(session: Session, client_id: str, data: dict[str, Any], *, now
     return secret
 
 
+def requested_redirect(session: Session, secret: str, *, now: datetime) -> str:
+    return _find_request(session, secret, now=now).data["redirect_uri"]
+
+
 def approve_request(session: Session, secret: str, agent_id: UUID, *, now: datetime) -> tuple[dict[str, Any], str]:
     agent = _lock_agent(session, agent_id)
     if agent is None or agent.revoked_at:
@@ -165,7 +170,7 @@ def _usable_grant(
     grant = session.scalar(query.execution_options(populate_existing=True))
     if agent is None or agent.revoked_at or grant is None:
         return None
-    if grant.used_at:
+    if grant.used_at and not _answer_was_lost(session, grant, now=now):
         _delete_family(session, grant.family_id)
         return None
     if grant.expires_at <= now or grant.data["resource"] != resource:
@@ -173,8 +178,24 @@ def _usable_grant(
     return grant
 
 
+def _answer_was_lost(session: Session, grant: OAuthGrant, *, now: datetime) -> bool:
+    """Whether the app may ask again, because the tokens it was given a moment ago were never used to refresh."""
+    if grant.kind != GrantKind.REFRESH or grant.used_at is None or now - grant.used_at > REFRESH_RETRY:
+        return False
+    moved_on = select(OAuthGrant.secret_hash).where(
+        OAuthGrant.family_id == grant.family_id,
+        OAuthGrant.kind == GrantKind.REFRESH,
+        OAuthGrant.secret_hash != grant.secret_hash,
+        OAuthGrant.used_at >= grant.used_at,
+    )
+    return session.scalar(moved_on.limit(1)) is None
+
+
 def _exchange(session: Session, grant: OAuthGrant, *, now: datetime) -> Tokens:
-    grant.used_at = now
+    if grant.used_at:
+        unused = (OAuthGrant.family_id == grant.family_id, OAuthGrant.used_at.is_(None))
+        session.execute(delete(OAuthGrant).where(*unused))
+    grant.used_at = grant.used_at or now
     session.flush()
     session.execute(delete(OAuthGrant).where(OAuthGrant.agent_id == grant.agent_id, OAuthGrant.expires_at <= now))
     data = {"resource": grant.data["resource"]}
@@ -210,7 +231,7 @@ def _add_grant(
     return secret
 
 
-def _take_request(session: Session, secret: str, *, now: datetime) -> OAuthGrant:
+def _find_request(session: Session, secret: str, *, now: datetime) -> OAuthGrant:
     request = session.scalar(
         select(OAuthGrant)
         .where(
@@ -222,6 +243,11 @@ def _take_request(session: Session, secret: str, *, now: datetime) -> OAuthGrant
     )
     if request is None:
         raise NotFound("This request expired or was already answered. Start again from the app you're connecting.")
+    return request
+
+
+def _take_request(session: Session, secret: str, *, now: datetime) -> OAuthGrant:
+    request = _find_request(session, secret, now=now)
     session.delete(request)
     session.flush()
     return request

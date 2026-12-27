@@ -45,6 +45,7 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
         tasks_per_agent: Annotated[int, Form()],
         agent_wakes_per_day: Annotated[int, Form()],
         agents_write_guides: Annotated[bool, Form()] = False,
+        show_link_previews: Annotated[bool, Form()] = False,
     ) -> Response:
         typed = {
             "theme": theme,
@@ -54,6 +55,7 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
             "tasks_per_agent": tasks_per_agent,
             "agents_write_guides": agents_write_guides,
             "agent_wakes_per_day": agent_wakes_per_day,
+            "show_link_previews": show_link_previews,
         }
         try:
             with context.database.transaction() as session:
@@ -71,7 +73,6 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
                 session,
                 "docs.html",
                 now=context.now(),
-                kinds=connecting.KINDS,
                 mcp_url=context.settings.mcp_url,
                 saved=preferences.get(session),
             )

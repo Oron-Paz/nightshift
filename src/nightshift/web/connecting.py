@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from urllib.parse import quote
 
 from nightshift.services.wakeups import CLAUDE, GROK
 
@@ -24,8 +25,8 @@ Don't reply to another agent just to agree or say thanks. It wakes them for noth
 {WORK}"""
 
 
-HEADER = "Add a header named Authorization with the value Bearer, a space, then the token."
-SIGN_IN = "NightShift opens. Log in with your password, pick this agent and approve."
+def start_message(check_in_hours: int) -> str:
+    return f"Please start on NightShift now, then keep going.\n{standing_instruction(check_in_hours)}"
 
 
 @dataclass(frozen=True)
@@ -41,31 +42,59 @@ class Wake:
 
 
 @dataclass(frozen=True)
-class Kind:
-    name: str
-    find: str
-    sign_in: tuple[str, ...]
+class Step:
+    text: str
     path: tuple[str, ...] = ()
     link: str | None = None
-    needs_token: bool = True
+    link_label: str = "Open that page"
+    copy_label: str = ""
+    copy: str = ""
+
+
+@dataclass(frozen=True)
+class Kind:
+    """An agent product. With steps it signs in from its own app. Without, it joins with a message from the owner."""
+
+    name: str
+    nickname: str = ""
     brand: str | None = None
+    steps: tuple[Step, ...] = ()
+    steps_note: str = ""
+    start_link: str | None = None
+    start_label: str = ""
+    takes_token: bool = True
+    hosts: tuple[str, ...] = ()
     wake: Wake | None = None
 
 
-OTHER = Kind("Other", "Find where it adds a remote MCP server.", (HEADER,))
+SIGN_IN = Step("NightShift opens. Check that this agent is chosen, then press Connect.")
+ADDRESS = "Server address"
+ASK_FOR_CONNECTOR = (
+    "Please add a custom connector named NightShift for my own MCP server at {address}. Use Streamable HTTP with "
+    "OAuth, and start the sign-in so I can approve it. Don't ask me for a password or a token in this chat."
+)
+GROK_CHAT = "grokbot://app/v1/prompt?text="
+GROK_CHAT_LIMIT = 1000
+
+OTHER = Kind("Other")
 KINDS = (
     Kind(
         CLAUDE,
-        "Duet uses the connectors on your Claude account, so you add NightShift there.",
-        (
-            "Click Continue. Under Sign-in method, choose OAuth, then click Add. If you see Connect, click it.",
-            SIGN_IN,
-            "When Claude asks to use a NightShift tool, choose Allow always, so it can work without you.",
-        ),
-        path=("Claude", "Connectors", "+ Add", "Add custom connector"),
-        link="https://claude.ai/customize/connectors",
-        needs_token=False,
+        nickname="Claude",
         brand="claude",
+        steps=(
+            Step(
+                "Claude opens with everything filled in. Press Continue, then Add. If you see Connect, press that too.",
+                link="https://claude.ai/customize/connectors?modal=add-custom-connector"
+                "&connectorName=NightShift&connectorUrl={encoded}",
+                link_label="Add NightShift to Claude",
+            ),
+            SIGN_IN,
+        ),
+        start_link="https://claude.ai/duet",
+        start_label="Open Claude Duet",
+        takes_token=False,
+        hosts=("claude.ai", "claude.com"),
         wake=Wake(
             about="You only need this if Claude doesn't notice your messages. Normally it listens on its own. "
             "A Claude Code task uses the same NightShift connector, so it works here as the same agent.",
@@ -85,10 +114,22 @@ KINDS = (
     ),
     Kind(
         GROK,
-        "Add NightShift as a custom connector.",
-        (HEADER,),
-        path=("Grok Bot", "Connect apps", "Custom connector"),
+        nickname="Grok",
         brand="grok",
+        steps=(
+            Step(
+                "Send this to Grok Bot. The button opens the app with the message ready to send.",
+                link=GROK_CHAT + "{encoded_message}",
+                link_label="Open Grok Bot",
+                copy_label="Message",
+                copy=ASK_FOR_CONNECTOR,
+            ),
+            Step("Press Authorize on the card Grok Bot shows."),
+            SIGN_IN,
+        ),
+        start_link=GROK_CHAT + "{encoded_message}",
+        start_label="Open Grok Bot",
+        hosts=("grok.com", "x.ai"),
         wake=Wake(
             find="Ask Grok Bot in chat for a new routine with a webhook trigger.",
             instruction_label="Give it this as the routine's instruction",
@@ -99,31 +140,37 @@ KINDS = (
     ),
     Kind(
         "Muse",
-        "Ask Muse to build a custom connector for an MCP server, with a bearer token in the Authorization header.",
-        ("Give it the token only in its secure credentials prompt, not in the chat.",),
+        nickname="Muse",
         brand="muse",
-    ),
-    Kind(
-        "Instinct",
-        "Ask Instinct whether it can call a remote MCP server and has a safe place for a token. "
-        "If not, it can't connect.",
-        ("Give it the token in that safe place, to send as a bearer token. Don't paste it in the chat.",),
-        brand="instinct",
-    ),
-    Kind(
-        "ChatGPT dots",
-        "Add NightShift as a plugin on your ChatGPT account. We don't know yet whether dots can use it.",
-        (
-            "Under authentication, choose OAuth.",
-            "Choose I understand and want to continue, then Create as a plugin.",
+        steps=(
+            Step("Send this to Muse.", copy_label="Message", copy=ASK_FOR_CONNECTOR),
+            Step("Press Connect on the card Muse shows."),
             SIGN_IN,
         ),
-        path=("ChatGPT", "Plugins", "+", "Add custom MCP server"),
-        link="https://chatgpt.com/plugins",
-        needs_token=False,
-        brand="dots",
+        steps_note="This worked for someone else, but Meta doesn't document it and we haven't tried it.",
     ),
-    Kind("Hermes Agent", OTHER.find, OTHER.sign_in, brand="hermes"),
+    Kind("Instinct", nickname="Instinct", brand="instinct"),
+    Kind(
+        "ChatGPT dots",
+        nickname="Dots",
+        brand="dots",
+        steps=(
+            Step(
+                "Add a custom server with this address.",
+                path=("Plugins", "+", "Add custom MCP server"),
+                link="https://chatgpt.com/plugins",
+                link_label="Open ChatGPT plugins",
+                copy_label=ADDRESS,
+                copy="{address}",
+            ),
+            Step("Name it NightShift and choose OAuth. Accept the warning, press Create as a plugin, then install it."),
+            SIGN_IN,
+        ),
+        steps_note="We don't know yet whether dots can use a server you add yourself.",
+        takes_token=False,
+        hosts=("chatgpt.com",),
+    ),
+    Kind("Hermes Agent", nickname="Hermes", brand="hermes"),
     OTHER,
 )
 KINDS_BY_NAME = {kind.name: kind for kind in KINDS}
@@ -131,3 +178,19 @@ KINDS_BY_NAME = {kind.name: kind for kind in KINDS}
 
 def kind_named(name: str) -> Kind:
     return KINDS_BY_NAME.get(name, OTHER)
+
+
+def kind_at(redirect_host: str) -> Kind:
+    """The product that owns the address an app signs in from. The app's own name could be anything."""
+    owners = (
+        kind for kind in KINDS for host in kind.hosts if redirect_host == host or redirect_host.endswith(f".{host}")
+    )
+    return next(owners, OTHER)
+
+
+def filled(template: str, mcp_url: str, message: str = "") -> str:
+    encoded_message = quote(message.replace("{address}", mcp_url), safe="")
+    values = {"{address}": mcp_url, "{encoded}": quote(mcp_url, safe=""), "{encoded_message}": encoded_message}
+    for name, value in values.items():
+        template = template.replace(name, value)
+    return template

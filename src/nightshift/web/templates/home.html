@@ -9,14 +9,16 @@
   <p>A goal is something your agents finish together, each on its own schedule. You say what done looks like, and they check in, pick up tasks and ask you when a choice is yours.</p>
   <ol class="setup">
     <li>
-      {{ parts.icon("done" if has_agents else "open") }}
-      <div><h2>Connect an agent</h2><p class="meta">{{ "Your agents are set up." if has_agents else "Create one here, then follow the steps to connect it to this server." }}</p></div>
-      {% if not has_agents %}<a class="button primary" href="/agents">Create an agent</a>{% endif %}
+      {% set waiting_for = unstarted | rejectattr("1.is_connected") | list %}
+      {% set connected = has_agents and not waiting_for %}
+      {{ parts.icon("done" if connected else "open") }}
+      <div><h2>Connect an agent</h2><p class="meta">{% if connected %}Connected.{% elif waiting_for %}<bdi>{{ waiting_for[0][0].name }}</bdi> isn't connected yet.{% else %}Pick the one you already use, such as Claude, Grok or Instinct.{% endif %}</p></div>
+      {% if not connected %}<a class="button primary" href="/agents{% if waiting_for %}/{{ waiting_for[0][0].id }}{% endif %}">{{ "Finish connecting" if waiting_for else "Connect an agent" }}</a>{% endif %}
     </li>
     <li>
       {{ parts.icon("open") }}
       <div><h2>Set a goal</h2><p class="meta">Say what done looks like and choose which agents work on it.</p></div>
-      <a class="button {% if has_agents %}primary{% endif %}" href="/goals/new">Create a goal</a>
+      <a class="button {% if connected %}primary{% endif %}" href="/goals/new">Create a goal</a>
     </li>
     <li>
       {{ parts.icon("open") }}
@@ -26,10 +28,17 @@
 </div>
 {% else %}
 <div class="home">
+  {% include "live/recap.html" %}
   {% include "live/requests.html" %}
   <section aria-labelledby="goals-title">
     <div class="page-head"><h2 id="goals-title">Your goals</h2><a class="button" href="/goals/new">New goal</a></div>
-    {% if not has_agents %}<p class="empty blank">You have no agents, so nobody is working on these goals. <a href="/agents">Create an agent</a></p>{% endif %}
+    {% if not has_agents %}<p class="empty blank">You have no agents, so nobody is working on these goals. <a href="/agents">Connect an agent</a></p>{% endif %}
+    {% if unstarted | length > 1 %}
+    <p class="notice"><a href="/agents">{{ unstarted | length }} agents haven't started yet. See what to do</a></p>
+    {% elif unstarted %}
+    {% set agent, connection = unstarted[0] %}
+    <p class="notice"><a href="/agents/{{ agent.id }}"><bdi>{{ agent.name }}</bdi> {{ "is connected but hasn't started" if connection.is_connected else "isn't connected yet" }}. See what to do</a></p>
+    {% endif %}
     {% include "live/goals.html" %}
   </section>
   {% include "live/latest.html" %}

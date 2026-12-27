@@ -5,6 +5,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from nightshift.errors import NotFound
 from nightshift.models import ActorType, Agent, Event, EventType
 
 
@@ -30,6 +31,13 @@ def record(
         )
     )
     session.flush()
+
+
+def get(session: Session, goal_id: UUID, event_id: int) -> Event:
+    event = session.get(Event, event_id)
+    if event is None or event.goal_id != goal_id:
+        raise NotFound("That message doesn't exist.")
+    return event
 
 
 def recent(session: Session, *, limit: int = 100) -> list[Event]:

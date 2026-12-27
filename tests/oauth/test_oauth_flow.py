@@ -10,13 +10,13 @@ from urllib.parse import parse_qs, urlsplit
 import itsdangerous
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import select
 from starlette.requests import Request
 
 from nightshift.app import create_app
 from nightshift.models import OAuthClient, OAuthGrant
 from nightshift.oauth import routes, store
-from nightshift.services import agents
+from nightshift.services import agents, goals
 from nightshift.web.auth import CSRF_KEY, log_in
 
 ISSUER = "http://testserver"
@@ -299,18 +299,37 @@ def test_refresh_rotates(owner, database, clock, muse):
 def test_refresh_reuse_revokes_the_family(owner, database, clock, muse):
     client_id, first = connect(owner, muse)
     second = refresh(owner, client_id, first["refresh_token"]).json()
+    clock.advance(seconds=61)
     assert_invalid_grant(refresh(owner, client_id, first["refresh_token"]))
     assert agent_of(database, clock, second["access_token"]) is None
     assert_invalid_grant(refresh(owner, client_id, second["refresh_token"]))
 
 
-def test_concurrent_refreshes_leave_no_live_tokens(owner, database, muse):
+def test_a_refresh_whose_answer_was_lost_can_be_repeated(owner, database, clock, muse):
+    client_id, first = connect(owner, muse)
+    lost = refresh(owner, client_id, first["refresh_token"]).json()
+    clock.advance(seconds=30)
+    second = refresh(owner, client_id, first["refresh_token"]).json()
+    assert agent_of(database, clock, second["access_token"]) == "Muse"
+    assert agent_of(database, clock, lost["access_token"]) is None
+    assert refresh(owner, client_id, second["refresh_token"]).status_code == 200
+
+
+def test_an_old_refresh_token_is_refused_once_the_new_one_was_used(owner, database, clock, muse):
+    client_id, first = connect(owner, muse)
+    second = refresh(owner, client_id, first["refresh_token"]).json()
+    third = refresh(owner, client_id, second["refresh_token"]).json()
+    assert_invalid_grant(refresh(owner, client_id, first["refresh_token"]))
+    assert agent_of(database, clock, third["access_token"]) is None
+
+
+def test_concurrent_refreshes_leave_one_live_connection(owner, database, clock, muse):
     client_id, tokens = connect(owner, muse)
     with ThreadPoolExecutor(4) as pool:
         responses = list(pool.map(lambda _: refresh(owner, client_id, tokens["refresh_token"]), range(4)))
-    assert sorted(response.status_code for response in responses) == [200, 400, 400, 400]
-    with database.transaction() as session:
-        assert session.scalar(select(func.count()).select_from(OAuthGrant)) == 0
+    assert [response.status_code for response in responses] == [200] * 4
+    live = [agent_of(database, clock, response.json()["access_token"]) for response in responses]
+    assert sorted(live, key=str) == ["Muse", None, None, None]
 
 
 def test_revoked_agent_loses_access_at_once(owner, database, clock, muse):
@@ -437,6 +456,14 @@ def test_unused_registrations_are_bounded(owner, database, clock, muse, monkeypa
     assert used in remaining and len(remaining) == 2
 
 
+def test_one_stranger_cannot_use_up_all_registrations(settings, database, clock):
+    app = create_app(settings, clock=clock)
+    with TestClient(app, client=("203.0.113.9", 1)) as stranger:
+        answers = [register(stranger).status_code for _ in range(store.MAX_UNUSED_CLIENTS + 1)]
+    assert answers.count(201) == routes.REGISTRATIONS_PER_HOUR
+    assert register(TestClient(app, client=("192.0.2.7", 1))).status_code == 201
+
+
 def test_metadata_document_client(owner, database, clock, muse, monkeypatch):
     url = "https://app.example/client.json"
     data = {"client_name": "Hosted App", "redirect_uris": [CALLBACK], "token_endpoint_auth_method": "none"}
@@ -460,3 +487,63 @@ def test_strangers_cannot_trigger_a_document_fetch(http, monkeypatch):
 
     monkeypatch.setattr(routes, "fetch_client", fetch)
     assert authorize(http, "https://app.example/client.json").status_code == 303
+
+
+def approve_new(http, page, name="", goal_ids=()):
+    form = {"csrf_token": CSRF, "request_token": request_token(page), "action": "approve", "agent_id": "new"}
+    return http.post("/oauth/authorize", data=form | {"new_name": name, "goal_ids": [str(goal) for goal in goal_ids]})
+
+
+def test_signing_in_can_create_the_agent_and_put_it_on_a_goal(owner, database, clock, make_goal):
+    goal = make_goal()
+    callback = "https://claude.ai/api/mcp/auth_callback"
+    client_id = register(owner, redirect_uris=[callback], client_name="Totally Grok").json()["client_id"]
+    page = authorize(owner, client_id, redirect_uri=callback)
+    assert re.search(r'value="new" required checked', page.text) and 'value="Claude"' in page.text
+    code = query_of(approve_new(owner, page, goal_ids=[goal.id]))["code"]
+    tokens = exchange(owner, client_id, code, redirect_uri=callback).json()
+    assert agent_of(database, clock, tokens["access_token"]) == "Claude"
+    with database.transaction() as session:
+        claude = goals.members(session, goal.id)[0]
+        assert (claude.name, claude.kind) == ("Claude", "Claude Duet")
+    again = authorize(owner, client_id, redirect_uri=callback).text
+    assert re.search(rf'value="{claude.id}" required checked', again) and 'value="Claude 2"' in again
+
+
+def test_an_unknown_app_gets_no_suggestion(owner, muse):
+    page = authorize(owner, register(owner, client_name="Claude").json()["client_id"]).text
+    assert "checked" not in page
+    assert 'name="new_name" aria-label="Name for the new agent" value=""' in page
+
+
+def test_the_agent_being_connected_is_chosen_until_it_connects(owner, database, clock, make_agent):
+    make_agent("Grok")
+    muse, _ = make_agent("Muse")
+    client_id = register(owner).json()["client_id"]
+    owner.get(f"/agents/{muse.id}")
+    assert re.findall(r'value="([^"]+)" required checked', authorize(owner, client_id).text) == [str(muse.id)]
+    with database.transaction() as session:
+        agents.mark_seen(agents.get(session, muse.id), now=clock())
+    assert "checked" not in authorize(owner, client_id).text
+
+
+def test_a_refused_new_agent_leaves_nothing_behind(owner, database, muse):
+    page = authorize(owner, register(owner).json()["client_id"])
+    assert approve_new(owner, page, "Muse").status_code == 400
+    assert approve_new(owner, page, "").status_code == 400
+    with database.transaction() as session:
+        assert [agent.name for agent in agents.list_all(session)] == ["Muse"]
+    assert "code" in query_of(approve_new(owner, page, "Helper"))
+    assert approve_new(owner, page, "Another").status_code == 400
+    with database.transaction() as session:
+        assert {agent.name for agent in agents.list_all(session)} == {"Muse", "Helper"}
+
+
+def test_a_new_agent_needs_the_owner_and_csrf(http, owner, database):
+    page = authorize(owner, register(owner).json()["client_id"])
+    form = {"request_token": request_token(page), "action": "approve", "agent_id": "new", "new_name": "Evil"}
+    assert owner.post("/oauth/authorize", data=form | {"csrf_token": "guess"}).status_code == 403
+    owner.cookies.clear()
+    assert owner.post("/oauth/authorize", data=form).headers["location"].startswith("/login")
+    with database.transaction() as session:
+        assert agents.list_all(session) == []

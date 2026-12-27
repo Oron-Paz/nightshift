@@ -1,5 +1,6 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from threading import Event, Thread
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
@@ -9,6 +10,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from sqlalchemy import text
 from starlette.middleware.sessions import SessionMiddleware
 
+from nightshift import previewing
 from nightshift.clock import Clock, system_clock
 from nightshift.config import Settings
 from nightshift.context import AppContext
@@ -17,6 +19,7 @@ from nightshift.mcp_server.server import create_mcp_server
 from nightshift.oauth.routes import create_router as create_oauth_router
 from nightshift.web.auth import LoginRequired
 from nightshift.web.routes import create_router as create_web_router
+from nightshift.web.screenshot_pages import create_upload_router
 from nightshift.web.security import SecurityHeaders
 from nightshift.web.templating import HERE as WEB_DIR
 
@@ -32,8 +35,11 @@ def create_app(settings: Settings, *, clock: Clock = system_clock) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        stop = Event()
+        Thread(target=previewing.run, args=(context, stop), daemon=True).start()
         async with mcp.session_manager.run():
             yield
+        stop.set()
         context.database.dispose()
 
     app = FastAPI(title="NightShift", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
@@ -61,6 +67,7 @@ def create_app(settings: Settings, *, clock: Clock = system_clock) -> FastAPI:
     app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
     app.include_router(create_web_router(context))
     app.include_router(create_oauth_router(context))
+    app.include_router(create_upload_router(context))
     app.mount("/", mcp_app)
     return app
 

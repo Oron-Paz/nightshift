@@ -6,7 +6,7 @@
 {% macro origin(task) %}Added by {% if task.created_by %}<bdi>{{ names[task.created_by] }}</bdi> (agent){% else %}you{% endif %}{% endmacro %}
 {% macro details(task) %}
 {% if task.details and task.created_by %}{{ parts.said(names[task.created_by], task.details) }}
-{% elif task.details %}<p class="own-words" dir="auto">{{ task.details }}</p>{% endif %}
+{% elif task.details %}<p class="own-words" dir="auto">{{ parts.linked(task.details) }}</p>{% endif %}
 {% endmacro %}
 <section id="tasks" aria-labelledby="tasks-title" {% if oob %}hx-swap-oob="true"{% endif %}>
   <h2 id="tasks-title">Tasks</h2>
@@ -26,6 +26,10 @@
           <p class="holder"><bdi>{{ names[task.claimed_by] }}</bdi> has this until {{ parts.clock(task.lease_expires_at) }}, {{ parts.ago(task.lease_expires_at) }}</p>
           <p class="meta">{{ origin(task) }}</p>
         </div>
+        {% set line = doing.get(task.claimed_by) %}
+        {% if line and line.task and line.task.id == task.id %}
+        <p class="task-now"><span class="visually-hidden">Now, <bdi>{{ names[task.claimed_by] }}</bdi> (agent): </span><span dir="auto">{{ line.text }}</span> <span class="meta">{% if line.site %}{{ line.site }}, {% endif %}{{ parts.ago(line.said_at) }}</span></p>
+        {% endif %}
         {{ details(task) }}
         {{ cancel(task) }}
       </li>
@@ -61,6 +65,7 @@
         <details class="more" id="result-{{ task.id }}">
           <summary>Result from <bdi>{{ names[task.claimed_by] }}</bdi> (agent)</summary>
           {{ parts.said(names[task.claimed_by], task.result or "") }}
+          {{ parts.link_cards(task.result or "") }}
         </details>
       </li>
       {% endfor %}

@@ -28,8 +28,8 @@
     <section class="brief" aria-labelledby="brief-title">
       <div class="page-head"><h2 id="brief-title">What you asked for</h2><a href="/goals/{{ goal.id }}/edit">Edit</a></div>
       <dl>
-        <dt>Done means</dt><dd dir="auto">{{ goal.definition_of_done }}</dd>
-        <dt>Constraints</dt><dd dir="auto">{{ goal.constraints or "None" }}</dd>
+        <dt>Done means</dt><dd dir="auto">{{ parts.linked(goal.definition_of_done) }}</dd>
+        <dt>Constraints</dt><dd dir="auto">{{ parts.linked(goal.constraints or "None") }}</dd>
         <dt>Decisions</dt><dd>{{ "Approved automatically" if goal.decision_policy == "auto" else "You approve each one" }}</dd>
       </dl>
     </section>
@@ -49,7 +49,7 @@
         {% endfor %}
       </ul>
       {% else %}
-      <p class="empty blank">Nobody is working on this yet. {% if candidates %}Add an agent to get started.{% else %}<a href="/agents">Create an agent</a>, then add it here.{% endif %}</p>
+      <p class="empty blank">Nobody is working on this yet. {% if candidates %}Add an agent to get started.{% else %}<a href="/agents">Connect an agent</a>, then add it here.{% endif %}</p>
       {% endif %}
       {% if candidates %}
       <form class="inline" method="post" action="/goals/{{ goal.id }}/members">

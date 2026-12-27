@@ -25,6 +25,7 @@ jobs:
       - run: uv run --no-sync ruff check
       - run: uv run --no-sync ruff format --check
       - run: uv run --no-sync pyright
+      - run: shellcheck --severity=warning nightshift scripts/*.sh
 
   test:
     runs-on: ubuntu-latest
@@ -50,11 +51,12 @@ jobs:
 
   image:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: docker/setup-buildx-action@v4
       - uses: docker/build-push-action@v7
         with:
@@ -63,10 +65,15 @@ jobs:
           tags: nightshift-app
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - name: Start with compose
+      - name: Start
         run: |
-          ./scripts/init.sh
-          docker compose up -d --no-build --wait --wait-timeout 120
+          ./nightshift start > first.log
+          cat first.log
+          cp .env before.env
+          ./nightshift start
+          cmp .env before.env
+          if grep -F "$(./nightshift password show)" first.log; then exit 1; fi
+          ./nightshift status
       - name: Smoke test
         run: |
           curl --fail --silent --show-error http://localhost:8000/healthz
@@ -79,12 +86,48 @@ jobs:
           docker compose exec -T tailscale wget -qO- http://app:8000/healthz
       - name: Backup and restore
         run: |
-          docker compose exec -T db pg_dump -U nightshift -Fc nightshift > nightshift.dump
-          docker compose stop app
-          docker compose exec -T db dropdb -U nightshift --force nightshift
-          docker compose exec -T db createdb -U nightshift nightshift
-          docker compose exec -T db pg_restore -U nightshift -d nightshift --exit-on-error < nightshift.dump
-          docker compose up -d --no-build --wait --wait-timeout 120
+          database() { docker compose exec -T db psql -U nightshift -d nightshift -v ON_ERROR_STOP=1 -c "$1"; }
+          database "CREATE TABLE marker (word text); INSERT INTO marker VALUES ('kept')"
+          ./nightshift backup
+          database "DROP TABLE marker"
+          ./nightshift restore latest --yes
+          database "SELECT word FROM marker" | grep kept
+          ls backups | grep before-restore
+          ./nightshift status
+      - name: Password, stop and new settings with old data
+        run: |
+          echo 'a|b&c $HOME #long' | ./nightshift password change
+          test "$(docker compose exec -T app printenv NIGHTSHIFT_OWNER_PASSWORD)" = 'a|b&c $HOME #long'
+          ./nightshift stop
+          rm .env
+          if ./nightshift start; then exit 1; fi
+          ./scripts/init.sh
+          ./nightshift start
+          docker compose exec -T db psql -U nightshift -d nightshift -c "SELECT word FROM marker" | grep kept
+      - name: Update, and go back from a broken version
+        run: |
+          export GIT_AUTHOR_NAME=ci GIT_AUTHOR_EMAIL=ci@localhost GIT_COMMITTER_NAME=ci GIT_COMMITTER_EMAIL=ci@localhost
+          git switch -C ci
+          git clone --quiet --bare . "$RUNNER_TEMP/published.git"
+          git remote add published "$RUNNER_TEMP/published.git"
+          git fetch --quiet published
+          git branch --set-upstream-to published/ci
+          git clone --quiet --branch ci "$RUNNER_TEMP/published.git" "$RUNNER_TEMP/author"
+          cd "$RUNNER_TEMP/author"
+          echo 'VERSION = "two"' > src/nightshift/ci_version.py
+          git add . && git commit --quiet -m "Second version" && git push --quiet
+          cd "$GITHUB_WORKSPACE"
+          ./nightshift update
+          docker compose exec -T app python -c "import nightshift.ci_version"
+          cd "$RUNNER_TEMP/author"
+          echo 'raise SystemExit("broken on purpose")' > src/nightshift/cli.py
+          git commit --quiet -am "Broken version" && git push --quiet
+          cd "$GITHUB_WORKSPACE"
+          if ./nightshift update; then exit 1; fi
+          docker compose exec -T app python -c "import nightshift.ci_version"
+          curl --fail --silent --show-error http://localhost:8000/healthz
+          docker compose exec -T db psql -U nightshift -d nightshift -c "SELECT word FROM marker" | grep kept
+          ./nightshift status
       - name: Show logs
         if: failure()
         run: docker compose logs

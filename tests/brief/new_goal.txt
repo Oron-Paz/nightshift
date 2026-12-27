@@ -38,4 +38,4 @@ Nothing.
 
 ## Suggested next step
 There are no tasks yet. Break the goal into a few small tasks with add_task, then claim one.
-When nothing is left for you to do, call wait_for_news. It tells you when something is new.
+While you work, call show_progress so the owner can follow along. When nothing is left for you to do, call wait_for_news. It tells you when something is new.

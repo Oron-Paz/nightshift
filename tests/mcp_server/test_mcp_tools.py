@@ -28,12 +28,14 @@ TOOLS = {
     "post_update",
     "add_task",
     "claim_task",
+    "show_progress",
     "finish_task",
     "propose_decision",
     "ask_owner",
     "wait_for_news",
 }
-WRITING_TOOLS = TOOLS - {"get_brief", "read_notes", "wait_for_news"}
+READING_TOOLS = {"get_brief", "read_notes", "wait_for_news"}
+WRITING_TOOLS = TOOLS - READING_TOOLS - {"show_progress"}
 
 
 @dataclass
@@ -121,7 +123,9 @@ def test_every_tool_through_the_sdk_client(settings, database, clock, make_agent
             assert {tool.name for tool in (await client.list_tools()).tools} == TOOLS
             assert goal_id in await call("get_brief")
             task_id = found_id(await call("add_task", goal_id=goal_id, title="Find lodging"))
-            assert task_id in await call("claim_task", task_id=task_id)
+            assert "show_progress" in await call("claim_task", task_id=task_id)
+            doing = {"goal_id": goal_id, "doing": "Checking cabins", "page": "https://cabins.example/tahoe"}
+            assert "can see it" in await call("show_progress", **doing, task_id=task_id)
             assert task_id in await call("post_update", goal_id=goal_id, text="Cabin is $90", task_id=task_id)
             assert "is done" in await call("finish_task", task_id=task_id, outcome="done", result="Cabin, $90")
             assert "pending" in await call("propose_decision", goal_id=goal_id, summary="Cabin", rationale="Cheap")
@@ -216,7 +220,7 @@ def test_tools_are_described_and_take_no_agent_id(api, make_agent):
         assert tool["description"] and "\n  " not in tool["description"]
         assert not [field for field in properties if "agent" in field]
         assert all(schema["description"] for schema in properties.values())
-        assert tool["annotations"]["readOnlyHint"] is (name not in WRITING_TOOLS)
+        assert tool["annotations"]["readOnlyHint"] is (name in READING_TOOLS)
         assert tool["annotations"]["destructiveHint"] is False
         assert tool["annotations"]["openWorldHint"] is False
         assert ("idempotency_key" in properties) is (name in WRITING_TOOLS)
@@ -259,6 +263,7 @@ def goal_calls(goal_id: str) -> list[tuple[str, dict[str, Any]]]:
     return [
         ("get_brief", {"goal_id": goal_id}),
         ("post_update", {"goal_id": goal_id, "text": "Hi"}),
+        ("show_progress", {"goal_id": goal_id, "doing": "Hi"}),
         ("save_memory", {"goal_id": goal_id, "title": "Prices", "text": "Bus is $40"}),
         ("add_task", {"goal_id": goal_id, "title": "Hi"}),
         ("propose_decision", {"goal_id": goal_id, "summary": "Hi", "rationale": "Hi"}),
@@ -442,3 +447,35 @@ def test_finishing_and_posting_wake_the_others_once(api, database, clock, monkey
     clock.advance(minutes=1)
     api.error(token, "post_update", goal_id=str(goal.id), text="")
     assert rung == ["Grok", "Grok"]
+
+
+def test_choices_reach_the_owner_and_old_calls_still_work(api, make_agent, make_goal, database):
+    muse, token = make_agent("Muse")
+    goal = make_goal(muse)
+    goal_id = str(goal.id)
+    choices = [
+        {"name": "Monterey", "fact": "$349", "why": "Shortest drive.", "recommended": True},
+        {"name": "Yosemite", "fact": "$356", "why": "Bigger scenery.", "link": "https://example.com/"},
+    ]
+    call = {"goal_id": goal_id, "summary": "Where to go", "rationale": "Cheap.", "idempotency_key": "one"}
+    assert "Status: pending" in api.ok(token, "propose_decision", **call, choices=choices)
+    assert "Status: pending" in api.ok(token, "propose_decision", **call, choices=choices)
+    assert "different request" in api.error(token, "propose_decision", **call)
+    assert "Status: pending" in api.ok(token, "propose_decision", **call | {"idempotency_key": "two"})
+    assert "https://" in api.error(
+        token,
+        "propose_decision",
+        goal_id=goal_id,
+        summary="Go",
+        rationale="x",
+        choices=[choices[0], choices[1] | {"link": "http://example.com"}],
+    )
+    with database.transaction() as session:
+        offered = [decision.choices for decision in approvals.list_decisions(session, goal.id)]
+    assert len(offered) == 2 and None in offered
+    assert [choice["name"] for each in offered if each for choice in each] == ["Monterey", "Yosemite"]
+
+
+def test_tool_schemas_need_no_references(api, make_agent):
+    _, token = make_agent("Muse")
+    assert "$ref" not in api.post(token, "tools/list", {}).text

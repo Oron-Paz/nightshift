@@ -60,15 +60,21 @@ function addMessages(list, incoming) {
   const wasReading = scroller.scrollTop < -NEAR_BOTTOM;
   showLocalTimes(incoming);
   list.append(...messages);
+  messages.forEach((message) => htmx.process(message));
   separateDays(list);
   if (wasReading) scroller.scrollTop -= scroller.scrollHeight - height;
 }
 
 function keepDraft(field) {
   const key = `draft:${field.form.action}`;
+  const here = new URL(location.href);
+  if (here.searchParams.has("sent")) {
+    sessionStorage.removeItem(key);
+    here.searchParams.delete("sent");
+    history.replaceState(null, "", here);
+  }
   if (!field.value) field.value = sessionStorage.getItem(key) ?? "";
   field.addEventListener("input", () => sessionStorage.setItem(key, field.value));
-  field.form.addEventListener("submit", () => sessionStorage.removeItem(key));
 }
 
 function showCopyButtons(root) {
@@ -128,16 +134,39 @@ document.addEventListener("htmx:oobBeforeSwap", (event) => {
     addMessages(target, fragment);
     return;
   }
-  const unchanged = target.id === "announcer" && target.textContent.trim() === fragment.textContent.trim();
-  if (unchanged || isBusy(target)) {
+  const said = target.id === "announcer" && target.textContent.trim() === fragment.textContent.trim();
+  if (said || isBusy(target)) {
     event.detail.shouldSwap = false;
     return;
   }
   keepOpen(target, fragment);
   showLocalTimes(fragment);
+  if (target.isEqualNode(fragment.firstElementChild)) event.detail.shouldSwap = false;
+});
+
+let heightBefore = 0;
+
+function movesReading(cards) {
+  const scroller = document.querySelector(".chat-scroll");
+  if (!scroller || scroller.scrollTop >= -NEAR_BOTTOM) return null;
+  return cards.getBoundingClientRect().bottom > scroller.getBoundingClientRect().top ? scroller : null;
+}
+
+document.addEventListener("htmx:beforeSwap", (event) => {
+  const { target } = event.detail;
+  if (!target.matches(".link-cards")) return;
+  if (target.contains(document.activeElement)) event.detail.shouldSwap = false;
+  heightBefore = movesReading(target)?.scrollHeight ?? 0;
+});
+
+document.addEventListener("htmx:afterSwap", () => {
+  const scroller = document.querySelector(".chat-scroll");
+  if (heightBefore) scroller.scrollTop -= scroller.scrollHeight - heightBefore;
+  heightBefore = 0;
 });
 
 document.addEventListener("htmx:load", (event) => {
+  if (event.detail.elt.querySelectorAll) showCopyButtons(event.detail.elt);
   const list = event.detail.elt.closest?.("#messages");
   if (!list) return;
   showLocalTimes(list);

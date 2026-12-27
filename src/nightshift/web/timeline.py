@@ -59,6 +59,7 @@ class Entry:
     after: str = ""
     body: str = ""
     request: str = ""
+    choices: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
     continues: bool = False
 
     @property
@@ -95,8 +96,8 @@ class Entry:
         return not self.is_message and self.type != EventType.GOAL_STATUS_CHANGED
 
     @property
-    def blocks(self) -> list[Block]:
-        return blocks(self.body)
+    def linking_text(self) -> str:
+        return f"{self.subject}\n{self.body}" if self.is_request else self.body
 
 
 @dataclass(frozen=True)
@@ -195,6 +196,7 @@ def _entry(event: Event, names: Mapping[UUID, str]) -> Entry:
         actor=actor,
         by_agent=by_agent,
         request=event.payload.get("decision_id") or event.payload.get("approval_id") or "",
+        choices=event.payload.get("choices") or [],
         continues=False,
         **sentence,
     )
@@ -240,6 +242,8 @@ def _sentence(type: str, payload: dict[str, Any]) -> dict[str, str]:
             return {"before": "proposed", "subject": summary, "body": payload.get("rationale") or ""}
         case EventType.DECISION_APPROVED:
             after = "automatically, as this goal allows" if payload.get("policy") == "auto" else ""
+            if picked := payload.get("picked"):
+                return {"before": "picked", "subject": picked, "after": after}
             return {"before": "approved", "subject": summary, "after": after, "body": note}
         case EventType.DECISION_REJECTED:
             return {"before": "rejected", "subject": summary, "body": note}
