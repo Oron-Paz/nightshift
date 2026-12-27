@@ -9,7 +9,7 @@
 <p class="request-state" id="state-{{ entry.request }}" {% if oob %}hx-swap-oob="true"{% endif %}>
   {% if approval %}
   <span class="waiting">Waiting for you</span>
-  <a class="button" href="/goals/{{ entry.goal_id }}/tasks#request-{{ approval.id }}">{{ "Answer" if entry.is_question else "Review" }}</a>
+  <a class="button primary" href="/goals/{{ entry.goal_id }}/tasks#request-{{ approval.id }}">{{ "Answer" if entry.is_question else "Review" }}</a>
   {% elif verdict %}
   <span class="verdict-{{ verdict }}">{{ parts.icon("cancelled" if verdict == "rejected" else "done") }}{% if decision and decision.pick %}<span>Picked <bdi>{{ decision.pick.name }}</bdi></span>{% else %}{{ verdict | capitalize }}{% endif %}</span>
   {% endif %}
@@ -17,7 +17,7 @@
 {% endmacro %}
 
 {% macro message(entry) %}
-<li id="event-{{ entry.id }}" data-at="{{ entry.at.isoformat() }}" class="bubble {{ "from-agent" if entry.by_agent else "from-owner" }}{{ " continues" if entry.continues }}">
+<li id="event-{{ entry.id }}" data-at="{{ entry.at.isoformat() }}" class="bubble {{ "from-agent by-" ~ (brands[entry.actor] or "other") if entry.by_agent else "from-owner" }}{{ " continues" if entry.continues }}">
   {% if entry.by_agent %}{{ parts.avatar(entry.actor) }}{% endif %}
   <p class="byline"><span><bdi class="actor">{{ entry.actor }}</bdi>{% if entry.by_agent %} (agent){% endif %}{% if entry.disagrees %} disagrees{% endif %}{% for name in entry.to %}{{ " to " if loop.first else " and " if loop.last else ", " }}<bdi>{{ name }}</bdi>{% endfor %}</span> {{ parts.time_only(entry.at) }}</p>
   <div class="words{{ " is-request" if entry.is_request }}">

@@ -4,6 +4,7 @@ from functools import partial
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Request, Response
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from nightshift import waking
@@ -17,6 +18,7 @@ from nightshift.services import (
     connections,
     events,
     goals,
+    mentions,
     previews,
     updates,
     waits,
@@ -73,6 +75,7 @@ def chat_page(
         tab="chat",
         goal=goal,
         working=working,
+        seen_by=[agent for agent in updates.seen_by(session, goal_id) if agent not in working],
         doing=doing,
         screenshots=screenshots,
         working_key=working_key,
@@ -154,10 +157,13 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
     def post_message(request: Request, goal_id: UUID, background: BackgroundTasks, text: FormText = "") -> Response:
         try:
             with context.database.transaction() as session:
-                addressed = updates.post_as_owner(session, goal_id, text, now=context.now())
-                rings = wakeups.start_for_goal(session, goal_id, to=addressed, now=context.now())
+                message = updates.post_as_owner(session, goal_id, text, now=context.now())
+                event_id = message.id
+                rings = wakeups.start_for_goal(session, goal_id, to=mentions.addressed(message), now=context.now())
         except NightshiftError as error:
             with context.database.transaction() as session:
                 return chat_page(context, request, session, goal_id, rejected=rejected("message", error, text=text))
         waking.ring_later(context, background, rings)
+        if request.headers.get("accept") == "application/json":
+            return JSONResponse({"id": event_id})
         return redirect(request, f"/goals/{goal_id}/chat?sent=1")

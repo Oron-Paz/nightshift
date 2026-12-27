@@ -53,13 +53,20 @@ function separateDays(list) {
 }
 
 function addMessages(list, incoming) {
-  const messages = [...incoming.children].filter((message) => !document.getElementById(message.id));
+  const messages = [...incoming.children].filter((message) => {
+    const shown = document.getElementById(message.id);
+    return !shown || shown.matches(".is-sent");
+  });
   if (!messages.length) return;
   const scroller = list.closest(".chat-scroll");
   const height = scroller.scrollHeight;
   const wasReading = scroller.scrollTop < -NEAR_BOTTOM;
   showLocalTimes(incoming);
-  list.append(...messages);
+  for (const message of messages) {
+    const sent = document.getElementById(message.id);
+    if (sent) sent.replaceWith(message);
+    else list.append(message);
+  }
   messages.forEach((message) => htmx.process(message));
   separateDays(list);
   if (wasReading) scroller.scrollTop -= scroller.scrollHeight - height;
@@ -75,6 +82,66 @@ function keepDraft(field) {
   }
   if (!field.value) field.value = sessionStorage.getItem(key) ?? "";
   field.addEventListener("input", () => sessionStorage.setItem(key, field.value));
+}
+
+function showSending(text) {
+  const bubble = document.createElement("li");
+  bubble.className = "bubble from-owner is-sending";
+  bubble.dataset.at = new Date().toISOString();
+  const byline = document.createElement("p");
+  byline.className = "byline";
+  const actor = document.createElement("span");
+  actor.className = "actor";
+  actor.textContent = "You";
+  byline.append(actor);
+  const words = document.createElement("div");
+  words.className = "words";
+  const quote = document.createElement("blockquote");
+  quote.dir = "auto";
+  const paragraph = document.createElement("p");
+  paragraph.textContent = text;
+  quote.append(paragraph);
+  words.append(quote);
+  bubble.append(byline, words);
+  const list = document.getElementById("messages");
+  document.getElementById("seen").textContent = "";
+  list.append(bubble);
+  separateDays(list);
+  list.closest(".chat-scroll").scrollTop = 0;
+  return bubble;
+}
+
+async function sendMessage(form) {
+  const field = form.elements.text;
+  const text = field.value;
+  const body = new FormData(form);
+  const bubble = showSending(text.trim());
+  form.querySelector(".problem")?.remove();
+  field.value = field.defaultValue = "";
+  field.focus();
+  const headers = { Accept: "application/json" };
+  const response = await fetch(form.action, { method: "POST", body, headers }).catch(() => null);
+  const saved = response?.ok && (await response.json().catch(() => null));
+  if (saved) {
+    const id = `event-${saved.id}`;
+    if (document.getElementById(id)) bubble.remove();
+    else bubble.id = id;
+    bubble.classList.replace("is-sending", "is-sent");
+    const key = `draft:${form.action}`;
+    if (field.value) sessionStorage.setItem(key, field.value);
+    else sessionStorage.removeItem(key);
+    htmx.trigger("#chat-poll", "sent");
+    return;
+  }
+  bubble.remove();
+  field.value = [text, field.value].filter(Boolean).join("\n");
+  field.dispatchEvent(new Event("input"));
+  if (response) return HTMLFormElement.prototype.submit.call(form);
+  const problem = document.createElement("p");
+  problem.className = "problem";
+  problem.setAttribute("role", "alert");
+  problem.textContent = "Not sent, because NightShift couldn't be reached. Check your connection, then send it again.";
+  form.prepend(problem);
 }
 
 function offerMentions(field) {
@@ -220,7 +287,10 @@ document.addEventListener("htmx:afterSwap", () => {
 });
 
 document.addEventListener("htmx:load", (event) => {
-  if (event.detail.elt.querySelectorAll) showCopyButtons(event.detail.elt);
+  if (event.detail.elt.querySelectorAll) {
+    showCopyButtons(event.detail.elt);
+    showLocalTimes(event.detail.elt);
+  }
   const list = event.detail.elt.closest?.("#messages");
   if (!list) return;
   showLocalTimes(list);
@@ -249,6 +319,12 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     if (!event.repeat) event.target.form.requestSubmit();
   }
+});
+
+document.addEventListener("submit", (event) => {
+  if (!event.target.matches(".composer") || !document.getElementById("chat-poll")) return;
+  event.preventDefault();
+  sendMessage(event.target);
 });
 
 document.addEventListener("click", (event) => {

@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, Text, and_, cast, delete, or_, select, update
@@ -75,13 +75,7 @@ def working(session: Session, goal: Goal, *, now: datetime) -> list[Agent]:
     listening = wakeups.listening(session, now=now)
     held = select(Task).where(Task.goal_id == goal.id)
     holders = {task.claimed_by for task in session.scalars(held) if tasks.is_held(task, now=now)}
-    answering = _answering(session, goal.id)
-
-    def quiet_for(agent: Agent) -> timedelta:
-        if agent.id in answering:
-            return limits.ANSWERING_FOR
-        return limits.WORKING_ON_TASK_FOR if agent.id in holders else limits.WORKING_FOR
-
+    busy = holders | _answering(session, goal.id)
     return [
         agent
         for agent in goals.members(session, goal.id)
@@ -90,7 +84,7 @@ def working(session: Session, goal: Goal, *, now: datetime) -> list[Agent]:
             agent.last_seen_at
             and not agent.revoked_at
             and agent.id not in listening
-            and now - agent.last_seen_at < quiet_for(agent)
+            and now - agent.last_seen_at < (limits.WORKING_QUIETLY_FOR if agent.id in busy else limits.WORKING_FOR)
             and not _gave_up_waiting(session, agent.id, since=agent.last_seen_at)
         )
     ]

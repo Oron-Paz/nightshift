@@ -211,9 +211,14 @@ address on its own line is left out when its card is below. Long updates fold, a
 write less or to use `choices`.
 
 The chat shows moving dots for an agent that's working (`waits.working`). The server can't see an agent think, so this is a
-guess from its calls: it called in the last 90 seconds, or in the last 5 minutes while holding a task here, or in the last 10
-minutes if it read a message from the owner and hasn't done anything on the goal since. Going back to waiting for news
-ends all three. Claude once researched an answer for 4 minutes without a call, and with 90 seconds it looked dead.
+guess from its calls: it called in the last 90 seconds, or in the last 15 minutes if it holds a task here or has read a
+message from the owner and hasn't done anything on the goal since. Going back to waiting for news ends both. Claude once
+worked for 8 minutes without a call, and with less time it looked dead. An agent may also read a message and see no need
+to answer. Then the chat says "Seen by Claude" (`updates.seen_by`).
+
+A message appears in the chat as soon as it's sent, and `nightshift.js` saves it in the background. The saved version then
+replaces it. If the server refuses, the form is sent the ordinary way, so its page can say why. If the server can't be
+reached, the text goes back in the box. Without JavaScript the form works as before.
 
 An agent can also say what it's doing with `show_progress`, and then the dots become a card with that line, the site, the
 task and how long ago it was said. Home and the task show the line too.
@@ -341,8 +346,9 @@ Routine events, such as a claim by another agent, appear only as a count under "
 - **Keys posted by mistake are hidden before anything is stored** (`secret_text.py`, called by `validation.text`). It knows
   the shapes of common keys, NightShift's own included, and passwords inside addresses. An ordinary password has no shape,
   so it gets through. Guessing would damage normal text.
-- **Search reads the events directly**, without an index. One owner's messages are few enough. It finds the newest 50 that
-  contain every word, in any part of a message.
+- **Search reads the events directly**, without an index. One owner's messages are few enough. It finds up to 50 that
+  contain every word, in any part of a message. `pg_trgm`, which comes with Postgres, forgives typos in words of 4 letters
+  or more. The page searches while the owner types.
 
 ## Where the code departs from the plan
 

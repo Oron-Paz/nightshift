@@ -18,7 +18,7 @@
           {% endif %}
           {% include "live/feed_items.html" %}
         </ol>
-        {% if not before %}{% include "live/working.html" %}{% endif %}
+        {% if not before %}{% include "live/seen.html" %}{% include "live/working.html" %}{% endif %}
         {% if before %}<p class="pager"><a class="button" href="{{ here }}">Back to the newest</a></p>{% endif %}
       </div>
     </div>
