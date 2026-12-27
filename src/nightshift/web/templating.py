@@ -2,6 +2,7 @@ from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from fastapi import Request
 from fastapi.responses import HTMLResponse
@@ -12,11 +13,12 @@ from nightshift import limits
 from nightshift.clock import format_time
 from nightshift.models import GoalStatus
 from nightshift.services import agents, approvals, goals, preferences
-from nightshift.web import auth
+from nightshift.web import auth, timeline
 from nightshift.web.connecting import kind_named
 
 HERE = Path(__file__).parent
 NOTICE_KEY = "notice"
+FOLDED_LINES, LINE_CHARS = 3, 80
 MINUTE, HOUR, DAY = 60, 60 * 60, 24 * 60 * 60
 
 templates = Jinja2Templates(directory=HERE / "templates")
@@ -39,6 +41,13 @@ def relative_time(value: datetime, now: datetime) -> str:
     return f"in {amount}" if seconds > 0 else f"{amount} ago"
 
 
+def is_long(text: str) -> bool:
+    return sum(len(line) // LINE_CHARS + 1 for line in text.splitlines()) > FOLDED_LINES
+
+
+templates.env.filters["blocks"] = timeline.blocks
+templates.env.filters["host"] = lambda link: (urlsplit(link).hostname or "").removeprefix("www.")
+templates.env.tests["long"] = is_long
 templates.env.filters["utc"] = format_time
 templates.env.filters["utc_time"] = lambda value: value.astimezone(UTC).strftime("%H:%M UTC")
 templates.env.filters["utc_day"] = lambda value: value.astimezone(UTC).strftime("%A %-d %B")

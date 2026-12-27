@@ -1,28 +1,15 @@
 {% import "parts.html" as parts with context %}
 
-{% macro words(entry) %}
-<blockquote dir="auto">
-  {% for block in entry.blocks %}
-  {% if block.kind == "ordered" %}
-  <ol>{% for number, item in block["items"] %}<li value="{{ number }}" dir="auto">{{ item }}</li>{% endfor %}</ol>
-  {% elif block.kind == "bulleted" %}
-  <ul>{% for _, item in block["items"] %}<li dir="auto">{{ item }}</li>{% endfor %}</ul>
-  {% else %}
-  <p dir="auto">{{ block.text }}</p>
-  {% endif %}
-  {% endfor %}
-</blockquote>
-{% endmacro %}
-
 {% macro request_state(entry, oob=false) %}
 {% set approval = waiting.get(entry.request) %}
-{% set verdict = "answered" if entry.is_question else verdicts.get(entry.request) %}
+{% set decision = decisions.get(entry.request) %}
+{% set verdict = "answered" if entry.is_question else decision.status %}
 <p class="request-state" id="state-{{ entry.request }}" {% if oob %}hx-swap-oob="true"{% endif %}>
   {% if approval %}
   <span class="waiting">Waiting for you</span>
   <a class="button" href="/goals/{{ entry.goal_id }}/tasks#request-{{ approval.id }}">{{ "Answer" if entry.is_question else "Review" }}</a>
   {% elif verdict %}
-  <span class="verdict-{{ verdict }}">{{ parts.icon("cancelled" if verdict == "rejected" else "done") }}{{ verdict | capitalize }}</span>
+  <span class="verdict-{{ verdict }}">{{ parts.icon("cancelled" if verdict == "rejected" else "done") }}{% if decision and decision.pick %}<span>Picked <bdi>{{ decision.pick.name }}</bdi></span>{% else %}{{ verdict | capitalize }}{% endif %}</span>
   {% endif %}
 </p>
 {% endmacro %}
@@ -38,7 +25,10 @@
     {% elif not entry.is_plain %}
     <p class="lead">{% if entry.is_result %}{{ parts.icon("done") }}{% endif %}<span>{{ "about" if entry.is_update else entry.before }}{% if entry.subject %} <q dir="auto">{{ entry.subject }}</q>{% endif %}</span></p>
     {% endif %}
-    {% if entry.body %}{{ words(entry) }}{% endif %}
+    {% if entry.body and entry.is_request %}{{ parts.folding("why-" ~ entry.id, entry.body) }}{% elif entry.body %}{{ parts.words(entry.body) }}{% endif %}
+    {% if entry.choices %}
+    <ul class="offered">{% for choice in entry.choices %}<li dir="auto"><b>{{ choice.name }}</b> <span class="meta">{{ choice.fact }}</span></li>{% endfor %}</ul>
+    {% endif %}
     {% if entry.is_request %}{{ request_state(entry) }}{% endif %}
   </div>
 </li>

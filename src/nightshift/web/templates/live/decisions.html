@@ -7,7 +7,7 @@
     <li class="task {% if decision.status == "approved" %}task-done{% endif %}">
       {{ parts.icon("done" if decision.status == "approved" else "cancelled") }}
       <p class="task-title" dir="auto">{{ decision.summary }}</p>
-      <p class="holder">{{ decision.status | capitalize }} {{ parts.ago(decision.resolved_at) }}</p>
+      <p class="holder">{% if decision.pick %}Picked <bdi>{{ decision.pick.name }}</bdi>, {{ decision.pick.fact }},{% else %}{{ decision.status | capitalize }}{% endif %} {{ parts.ago(decision.resolved_at) }}</p>
       <details class="more" id="decision-{{ decision.id }}">
         <summary>Reason from <bdi>{{ names[decision.proposed_by] }}</bdi> (agent)</summary>
         {{ parts.said(names[decision.proposed_by], decision.rationale) }}

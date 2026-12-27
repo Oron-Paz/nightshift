@@ -3,9 +3,9 @@ from sqlalchemy.orm import Session
 
 from nightshift.context import AppContext
 from nightshift.models import GoalStatus
-from nightshift.services import agents, approvals, events, goals
-from nightshift.web import progress
-from nightshift.web.forms import Rejected
+from nightshift.services import agents, approvals, events, goals, visits
+from nightshift.web import progress, recap
+from nightshift.web.forms import Rejected, redirect
 from nightshift.web.templating import render_page
 
 ORDER = (GoalStatus.ACTIVE, GoalStatus.PAUSED, GoalStatus.DONE, GoalStatus.CANCELLED)
@@ -19,6 +19,7 @@ def home_page(
     everyone = agents.list_all(session)
     names = {agent.id: agent.name for agent in everyone}
     pending = approvals.list_pending(session)
+    missed = None if live else recap.build(session, names, now=now)
     waiting = [approval.goal_id for approval in pending]
     rows = [progress.of_goal(session, goal, waiting.count(goal.id), now=now) for goal in goals.list_all(session)]
     rows.sort(key=lambda row: (row.waiting == 0, ORDER.index(GoalStatus(row.goal.status))))
@@ -37,6 +38,7 @@ def home_page(
         goal_titles={row.goal.id: row.goal.title for row in rows},
         decisions_by_id={decision.id: decision for decision in decisions},
         latest=progress.latest(events.recent(session, limit=progress.EVENTS_SEARCHED), names),
+        recap=missed,
         rejected=rejected,
         back="home",
     )
@@ -52,3 +54,25 @@ def add_routes(router: APIRouter, context: AppContext) -> None:
     def refresh_home(request: Request) -> Response:
         with context.database.transaction() as session:
             return home_page(context, request, session, live=True)
+
+    @router.get("/recap")
+    def refresh_recap(request: Request) -> Response:
+        """Asked for when the owner leaves or comes back to an open Home tab, which are both signs that they're here."""
+        with context.database.transaction() as session:
+            now = context.now()
+            visits.record(session, now=now)
+            names = {agent.id: agent.name for agent in agents.list_all(session)}
+            return render_page(
+                request,
+                session,
+                "live/recap.html",
+                now=now,
+                recap=recap.build(session, names, now=now),
+                goal_titles={goal.id: goal.title for goal in goals.list_all(session)},
+            )
+
+    @router.post("/recap/dismiss")
+    def dismiss_recap(request: Request) -> Response:
+        with context.database.transaction() as session:
+            visits.dismiss_recap(session)
+        return redirect(request, "/")

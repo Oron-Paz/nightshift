@@ -1,4 +1,7 @@
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import func, select
@@ -18,8 +21,24 @@ from nightshift.models import (
 from nightshift.services import access, events, preferences, validation
 
 
+@dataclass(frozen=True)
+class Choice:
+    name: str
+    fact: str
+    why: str
+    link: str = ""
+    recommended: bool = False
+
+
 def propose_decision(
-    session: Session, agent: Agent, goal_id: UUID, summary: str, rationale: str, *, now: datetime
+    session: Session,
+    agent: Agent,
+    goal_id: UUID,
+    summary: str,
+    rationale: str,
+    choices: Sequence[Choice] | None = None,
+    *,
+    now: datetime,
 ) -> Decision:
     goal = access.lock_for_agent_write(session, agent, goal_id)
     automatic = goal.decision_policy == DecisionPolicy.AUTO and _may_approve_automatically(session, goal_id)
@@ -30,16 +49,25 @@ def propose_decision(
         proposed_by=agent.id,
         summary=validation.text(summary, "Summary", limits.SUMMARY),
         rationale=validation.text(rationale, "Rationale", limits.RATIONALE),
+        choices=_choices(choices) if choices else None,
         created_at=now,
     )
     session.add(decision)
     session.flush()
-    payload = {"decision_id": str(decision.id), "summary": decision.summary, "rationale": decision.rationale}
+    payload: dict[str, Any] = {
+        "decision_id": str(decision.id),
+        "summary": decision.summary,
+        "rationale": decision.rationale,
+    }
+    if decision.choices:
+        payload["choices"] = decision.choices
     events.record(session, goal_id, EventType.DECISION_PROPOSED, payload, now=now, agent=agent)
     if automatic:
         decision.status = DecisionStatus.APPROVED
         decision.resolved_at = now
-        approved = {"decision_id": str(decision.id), "summary": decision.summary, "policy": "auto"}
+        if decision.choices:
+            decision.picked = [choice["recommended"] for choice in decision.choices].index(True)
+        approved = {"decision_id": str(decision.id), "summary": decision.summary, "policy": "auto", **_picked(decision)}
         events.record(session, goal_id, EventType.DECISION_APPROVED, approved, now=now, system=True)
     else:
         session.add(
@@ -75,19 +103,24 @@ def ask_owner(
     return approval
 
 
-def resolve_decision(session: Session, approval_id: UUID, *, approve: bool, note: str = "", now: datetime) -> Approval:
+def resolve_decision(
+    session: Session, approval_id: UUID, *, approve: bool, pick: int | None = None, note: str = "", now: datetime
+) -> Approval:
     approval = _lock_pending(session, approval_id)
     if approval.decision_id is None:
         raise Invalid("That's a question. Answer it instead.")
     decision = session.get_one(Decision, approval.decision_id)
     note = validation.text(note, "Note", limits.ANSWER, required=False)
+    if approve and pick not in (range(len(decision.choices)) if decision.choices else (None,)):
+        raise Invalid("Pick one of the options shown.")
+    decision.picked = pick if approve else None
     decision.status = DecisionStatus.APPROVED if approve else DecisionStatus.REJECTED
     decision.resolved_at = now
     approval.status = ApprovalStatus.APPROVED if approve else ApprovalStatus.REJECTED
     approval.answer = note or None
     approval.resolved_at = now
     event = EventType.DECISION_APPROVED if approve else EventType.DECISION_REJECTED
-    payload = {"decision_id": str(decision.id), "summary": decision.summary, "note": note}
+    payload = {"decision_id": str(decision.id), "summary": decision.summary, "note": note, **_picked(decision)}
     events.record(session, approval.goal_id, event, payload, now=now)
     return approval
 
@@ -115,6 +148,30 @@ def list_decisions(session: Session, goal_id: UUID) -> list[Decision]:
     return list(
         session.scalars(select(Decision).where(Decision.goal_id == goal_id).order_by(Decision.created_at, Decision.id))
     )
+
+
+def _choices(offered: Sequence[Choice]) -> list[dict[str, Any]]:
+    if not limits.FEWEST_CHOICES <= len(offered) <= limits.MOST_CHOICES:
+        raise Invalid(f"Give {limits.FEWEST_CHOICES} to {limits.MOST_CHOICES} choices, or leave choices out.")
+    cleaned = [
+        Choice(
+            name=validation.line(choice.name, "A choice's name", limits.CHOICE_NAME),
+            fact=validation.line(choice.fact, "A choice's fact", limits.CHOICE_FACT),
+            why=validation.line(choice.why, "A choice's why", limits.CHOICE_WHY),
+            link=validation.link(choice.link, "A choice's link", limits.CHOICE_LINK),
+            recommended=choice.recommended,
+        )
+        for choice in offered
+    ]
+    if len({choice.name.casefold() for choice in cleaned}) < len(cleaned):
+        raise Invalid("Give each choice a different name.")
+    if sum(choice.recommended for choice in cleaned) != 1:
+        raise Invalid("Set recommended to true on exactly one choice.")
+    return [asdict(choice) for choice in cleaned]
+
+
+def _picked(decision: Decision) -> dict[str, str]:
+    return {"picked": decision.pick["name"]} if decision.pick else {}
 
 
 def _may_approve_automatically(session: Session, goal_id: UUID) -> bool:

@@ -1,6 +1,7 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, Request
 
 from nightshift.context import AppContext
+from nightshift.services import visits
 from nightshift.web import (
     agent_pages,
     approval_pages,
@@ -18,10 +19,16 @@ MAX_BODY_BYTES = 128 * 1024
 
 
 def create_router(context: AppContext) -> APIRouter:
+    def record_visit(request: Request) -> None:
+        by_itself = "hx-request" in request.headers or "sec-purpose" in request.headers
+        if not by_itself:
+            with context.database.transaction() as session:
+                visits.record(session, now=context.now())
+
     public = APIRouter(route_class=PageRoute, dependencies=[CsrfProtected])
     login_pages.add_routes(public, context)
 
-    private = APIRouter(route_class=PageRoute, dependencies=[OwnerOnly, CsrfProtected])
+    private = APIRouter(route_class=PageRoute, dependencies=[OwnerOnly, CsrfProtected, Depends(record_visit)])
     home_pages.add_routes(private, context)
     goal_pages.add_routes(private, context)
     chat_pages.add_routes(private, context)

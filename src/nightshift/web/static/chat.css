@@ -245,27 +245,31 @@
   margin-top: 0.25rem;
 }
 
-.words blockquote > * + * {
+.folding blockquote {
+  white-space: normal;
+}
+
+:is(.words, .folding) blockquote > * + * {
   margin-top: 0.5rem;
 }
 
-.words blockquote > *,
-.words blockquote li {
+:is(.words, .folding) blockquote > *,
+:is(.words, .folding) blockquote li {
   white-space: pre-line;
 }
 
-.words blockquote :is(ol, ul) {
+:is(.words, .folding) blockquote :is(ol, ul) {
   display: grid;
   gap: 0.3rem;
   padding-left: 1.375rem;
   white-space: normal;
 }
 
-.words blockquote ul {
+:is(.words, .folding) blockquote ul {
   list-style: disc;
 }
 
-.words blockquote li {
+:is(.words, .folding) blockquote li {
   padding-left: 0.2rem;
 }
 
@@ -315,6 +319,14 @@
   padding: 0.75rem 0.875rem;
   border: 1px solid var(--line);
   border-radius: var(--round-large);
+}
+
+.words .offered {
+  display: grid;
+  gap: 0.3rem;
+  margin-top: 0.625rem;
+  padding-left: 1.25rem;
+  list-style: disc;
 }
 
 .request-state {

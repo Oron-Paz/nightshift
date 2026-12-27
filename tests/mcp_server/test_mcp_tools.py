@@ -442,3 +442,35 @@ def test_finishing_and_posting_wake_the_others_once(api, database, clock, monkey
     clock.advance(minutes=1)
     api.error(token, "post_update", goal_id=str(goal.id), text="")
     assert rung == ["Grok", "Grok"]
+
+
+def test_choices_reach_the_owner_and_old_calls_still_work(api, make_agent, make_goal, database):
+    muse, token = make_agent("Muse")
+    goal = make_goal(muse)
+    goal_id = str(goal.id)
+    choices = [
+        {"name": "Monterey", "fact": "$349", "why": "Shortest drive.", "recommended": True},
+        {"name": "Yosemite", "fact": "$356", "why": "Bigger scenery.", "link": "https://example.com/"},
+    ]
+    call = {"goal_id": goal_id, "summary": "Where to go", "rationale": "Cheap.", "idempotency_key": "one"}
+    assert "Status: pending" in api.ok(token, "propose_decision", **call, choices=choices)
+    assert "Status: pending" in api.ok(token, "propose_decision", **call, choices=choices)
+    assert "different request" in api.error(token, "propose_decision", **call)
+    assert "Status: pending" in api.ok(token, "propose_decision", **call | {"idempotency_key": "two"})
+    assert "https://" in api.error(
+        token,
+        "propose_decision",
+        goal_id=goal_id,
+        summary="Go",
+        rationale="x",
+        choices=[choices[0], choices[1] | {"link": "http://example.com"}],
+    )
+    with database.transaction() as session:
+        offered = [decision.choices for decision in approvals.list_decisions(session, goal.id)]
+    assert len(offered) == 2 and None in offered
+    assert [choice["name"] for each in offered if each for choice in each] == ["Monterey", "Yosemite"]
+
+
+def test_tool_schemas_need_no_references(api, make_agent):
+    _, token = make_agent("Muse")
+    assert "$ref" not in api.post(token, "tools/list", {}).text
