@@ -5,7 +5,7 @@ from documentation. The agents haven't been run against NightShift yet.
 
 ## Prepare
 
-1. Create an agent for the tool on the **Agents** page and copy its token.
+1. Create an agent for the tool on the **Agents** page. Choose **Another way**, then **Show a token**, and copy it.
 2. Save the [standing instruction](README.md#the-standing-instruction) as `~/nightshift/instruction.txt`, without
    "Every 4 hours, on your own,".
 3. Follow one section below, and run its command once by hand.

@@ -6,27 +6,33 @@ Not tested by hand yet. Sources and the comparison are in [README.md](README.md)
 
 - An X Subscription plan that includes Grok Bot: Premium, Super or Ultra. Free and Plus don't include it. Some
   accounts can start a 7-day trial (official, [FAQ](https://docs.grok.com/grok-bot/faq.md)).
-- The desktop app, to add the connector.
-- A public HTTPS address for NightShift, and an agent and its token from the **Agents** page.
+- The Grok Bot app.
+- A public HTTPS address for NightShift, and an agent from the **Agents** page. You don't need its token.
 
 ## Connect
 
-1. Open **Connect apps** in the sidebar and choose **Add a custom connector** at the bottom (official,
-   [Grok Bot docs](https://docs.grok.com/grok-bot/computer-and-apps)).
-2. Enter the name `nightshift`, choose the remote HTTP type and enter `https://<your-address>/mcp`.
-3. Add a header named `Authorization` with the value `Bearer <token>`. Choose **Add plugin**.
-4. Ask the Bot to call `get_brief` and show you the result.
-5. Paste the [standing instruction](README.md#the-standing-instruction) and ask the Bot to save it as a routine. Check
-   **When to run**, then press **Test**. The test does real work.
+1. On the agent's page in NightShift, choose **Open Grok Bot**. The app opens with a message ready, and you send it. The
+   link holds no secret (official, [deep links](https://docs.grok.com/grok-bot/deep-links.md)). It does nothing if you
+   haven't chosen a primary Bot. Then copy the message instead.
+2. The message asks the Bot to add NightShift. A Bot can add an MCP server by its URL (official,
+   [apps](https://docs.grok.com/grok-bot/computer-and-apps.md)). Choose **Authorize** on the card it shows. The sign-in
+   has to be finished within about 10 minutes.
+3. NightShift opens. Check the agent and approve.
+4. Send the start message from the agent's page, and ask the Bot to save it as a routine. Check **When to run**, then
+   press **Test**. The test does real work.
 
-**Sign-in:** a header with the token, or OAuth (official, [MCP support](https://docs.grok.com/grok-bot/mcp)). Use the
-header, because it doesn't expire.
+**Sign-in:** OAuth, or a header with a token (official, [MCP support](https://docs.grok.com/grok-bot/mcp.md)). OAuth comes
+first because Grok's docs say never to paste one-time codes or passwords into a chat.
+
+**By hand:** in the desktop app, open **Connect apps**, choose **Add a custom connector** at the bottom, pick the remote
+type and enter `https://<your-address>/mcp`. Leave the headers empty for OAuth. For a token, choose **Another way** on the
+agent's page and add a header named `Authorization` with the value `Bearer <token>`.
 
 ## Wake it when you post
 
 Not tested with the real product yet. A routine can start from a webhook (official,
-[routine triggers](https://docs.grok.com/grok-bot/routine-triggers)). On the **Agents** page, choose **Wake it when I
-post** and follow the steps there. A routine can run 200 times an hour.
+[routine triggers](https://docs.grok.com/grok-bot/routine-triggers)). On the connected agent's page, choose **It
+doesn't notice your messages** and follow the steps there. A routine can run 200 times an hour.
 
 ## Check
 

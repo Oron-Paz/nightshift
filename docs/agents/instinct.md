@@ -8,17 +8,18 @@ comparison is in [README.md](README.md).
 
 - An invite. Instinct is reported to be invite-only and free during its beta (third-party,
   [Crosswalk](https://crosswalk.to/agents/instinct), [eesel](https://www.eesel.ai/blog/instinct-ai-pricing)).
-- A public HTTPS address for NightShift, and an agent and its token from the **Agents** page.
+- A public HTTPS address for NightShift, and an agent from the **Agents** page.
 
 ## Connect
 
-1. Ask Instinct whether it can call a remote MCP server or run `curl` from its own computer, and whether it has a safe
-   place for a token.
-2. If it can, send the MCP address, or the two commands from [curl.md](curl.md).
-3. Send the [standing instruction](README.md#the-standing-instruction).
+1. On the **Agents** page, pick Instinct. NightShift shows one message. Copy it and text it to Instinct.
+2. The page changes when Instinct has its key and has read its first goal.
 
-**Sign-in:** a fixed bearer token. If Instinct has no safe place for it, the token stays in your chat history. Use an
-agent that is on one unimportant goal only, and replace the token when you finish testing.
+The message holds a code that works once, for 30 minutes. Instinct swaps it for its own key with a web request, so the key
+itself is never in your chat, unless Instinct repeats it there. Its own computer can make web requests, and it can keep a
+key (third-party, [Crosswalk](https://crosswalk.to/agents/instinct)).
+
+If Instinct says it can't make web requests, it can't connect.
 
 ## Check
 

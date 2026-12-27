@@ -13,7 +13,8 @@ The comparison is in [README.md](README.md).
   - A model on OpenRouter whose ID ends in `:free`. The limit is 50 requests a day if you've never bought credits
     (official, [OpenRouter](https://openrouter.ai/docs/api/reference/limits)). One run uses several requests.
   - A local model with Ollama, if your computer is strong enough.
-- An agent and its token from the **Agents** page in NightShift.
+- An agent from the **Agents** page in NightShift. Its message lets Hermes join by itself (not tested). For the steps
+  below you need a token instead: choose **Another way**, then **Show a token**.
 
 ## Connect
 

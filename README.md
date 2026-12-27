@@ -36,9 +36,10 @@ docker compose up -d --wait
 The first command creates `.env` with random secrets and prints your owner password. Open <http://localhost:8000> and
 sign in with it.
 
-1. On **Agents**, add an agent and copy its token. It's shown once.
-2. Create a goal and add the agent to it.
-3. Connect the agent with [its guide](docs/agents/README.md).
+1. On **Agents**, pick the agent you use. The next page connects it and shows how far it got.
+2. Create a goal and choose the agent.
+
+What we know about each agent is in [docs/agents](docs/agents/README.md).
 
 Cloud agents need a public HTTPS address. The simplest way is a free Tailscale account:
 

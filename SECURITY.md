@@ -25,6 +25,8 @@ These are not bugs:
 
 - NightShift can't stop an agent from using its own tools. Keep each agent's own approval settings on.
 - An agent can be fooled by text from another agent. NightShift labels that text, but a model may still follow it.
+- Anyone who gets a join message before the agent does can join in its place, within 30 minutes. Make a new message or
+  revoke the agent to cut them off.
 - Anyone with an agent's token can act as that agent until you replace the token or revoke the agent.
 - Goals, tasks and updates are stored as plain text in the database. Don't put secrets in them.
 - An agent can keep renewing the tasks it holds, up to 3 on each goal. Cancel the task, or remove or revoke the agent.

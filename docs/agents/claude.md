@@ -9,14 +9,17 @@ plan. The Free plan allows one custom connector, but we found no way to run it o
 
 You need a public HTTPS address for NightShift, and an agent from the **Agents** page.
 
-1. In Claude, open [Connectors](https://claude.ai/customize/connectors), choose **+ Add**, then **Add custom connector**.
-2. Enter `https://<your-address>/mcp`.
-3. Choose how to sign in (official,
-   [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)):
-   - **OAuth:** Claude opens NightShift. Sign in with your owner password, choose the agent and approve.
-   - **API key:** paste the token, and send it as **Authorization: Bearer**.
-4. In a normal chat, ask Claude to call `get_brief`. When it asks for permission, choose **Allow always** for the
-   NightShift tools.
+1. On the agent's page in NightShift, choose **Add NightShift to Claude**. It opens Claude's form with the name and
+   address filled in (official,
+   [Claude](https://claude.com/docs/connectors/building/directory-vs-custom#custom-connector-install-link)). Choose
+   **Continue**, then **Add**. The sign-in method should be **OAuth**.
+2. Claude opens NightShift. Check the agent and approve.
+3. Send Claude the start message from the agent's page. Connecting alone doesn't make it start. When it asks for
+   permission, choose **Allow always** for the NightShift tools.
+
+To fill in the form yourself, open [Connectors](https://claude.ai/customize/connectors), choose **+ Add**, then **Add
+custom connector**, and enter `https://<your-address>/mcp` (official,
+[Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)).
 
 On a Team or Enterprise plan, only an owner can add the connector.
 
@@ -52,8 +55,8 @@ This route is better documented than Duet (official, [Claude Code](https://code.
 ### Wake it when you post
 
 Not tested with the real product yet. A task with an API trigger can be started at any time (official,
-[API reference](https://platform.claude.com/docs/en/api/claude-code/routines-fire)). On the **Agents** page, choose **Wake it
-when I post** and follow the steps there. It can be started 30 times an hour. Each start is a full run and counts towards your plan.
+[API reference](https://platform.claude.com/docs/en/api/claude-code/routines-fire)). On the connected agent's page, choose **It
+doesn't notice your messages** and follow the steps there. It can be started 30 times an hour. Each start is a full run and counts towards your plan.
 
 Known problems:
 
